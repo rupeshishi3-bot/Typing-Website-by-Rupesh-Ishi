@@ -1,144 +1,128 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="serika-dark">
+<html lang="en" data-theme="serika-dark" data-caret="line">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
   <title>Rupesh Ishi Typing | Minimalist Customizable Typing Platform</title>
-  <meta name="description" content="A minimalist, customizable Monkeytype-inspired typing test platform with live WPM/accuracy tracking, smooth caret, multiple modes, themes, and personal statistics.">
+  <meta name="description" content="A minimalist, customizable Monkeytype-inspired typing test platform with live WPM and accuracy tracking, a smooth caret, multiple modes, themes, and personal statistics.">
   <meta property="og:title" content="Typing Website by Rupesh Ishi">
-  <meta property="og:description" content="A minimalist, customizable Monkeytype-inspired typing test platform with live WPM/accuracy tracking, smooth caret, multiple modes, themes, and personal statistics.">
+  <meta property="og:description" content="A minimalist, customizable Monkeytype-inspired typing test platform with live WPM and accuracy tracking, a smooth caret, multiple modes, themes, and personal statistics.">
   <meta name="author" content="Rupesh Ishi">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23323437'/%3E%3Cpath d='M25 40h50M25 50h35M25 60h45' stroke='%23e2b714' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-  
-  <!-- Web Fonts -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=JetBrains+Mono:wght@400;500;700&family=Roboto+Mono:wght@400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- Stylesheets -->
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
 
-  <!-- Site Header -->
+  <!-- Header -->
   <header class="site-header">
-    <div class="brand">
-      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <a class="brand" href="#test" id="brandHome" aria-label="Rupesh Typing home">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="2" y="4" width="20" height="16" rx="2" ry="2"/>
-        <line x1="6" y1="8" x2="6" y2="8"/>
-        <line x1="10" y1="8" x2="10" y2="8"/>
-        <line x1="14" y1="8" x2="14" y2="8"/>
-        <line x1="18" y1="8" x2="18" y2="8"/>
-        <line x1="6" y1="12" x2="6" y2="12"/>
-        <line x1="18" y1="12" x2="18" y2="12"/>
-        <line x1="7" y1="16" x2="17" y2="16"/>
+        <line x1="6" y1="8" x2="6.01" y2="8"/>
+        <line x1="10" y1="8" x2="10.01" y2="8"/>
+        <line x1="14" y1="8" x2="14.01" y2="8"/>
+        <line x1="18" y1="8" x2="18.01" y2="8"/>
+        <line x1="6" y1="12" x2="6.01" y2="12"/>
+        <line x1="18" y1="12" x2="18.01" y2="12"/>
+        <line x1="8" y1="16" x2="16" y2="16"/>
       </svg>
-      <div class="brand-text">
-        <span class="brand-title">rupesh <span>typing</span></span>
-      </div>
-    </div>
+      <span class="brand-title">rupesh <span>typing</span></span>
+    </a>
 
-    <nav class="nav-links" aria-label="Platform Navigation">
-      <a class="nav-link active" href="index.html" title="Typing Speed Test">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="nav-link active" href="#test" data-view="test">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         test
       </a>
-      <a class="nav-link" href="stats.html" title="Personal Statistics">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      <a class="nav-link" href="#stats" data-view="stats">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
         stats
       </a>
-      <a class="nav-link" href="settings.html" title="Custom Settings">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <a class="nav-link" href="#settings" data-view="settings">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         settings
       </a>
-      <button class="nav-link" onclick="openCommandPalette()" title="Command Line (Ctrl+Shift+P / Esc)">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <button class="nav-link" id="commandBtn" type="button" title="Command line (Esc / Ctrl+Shift+P)" aria-label="Open command line">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       </button>
     </nav>
   </header>
 
-  <!-- Main Content Area -->
   <main class="main-content">
 
-    <!-- Compact Test Configuration Bar -->
-    <div class="config-bar" id="configBar">
-      <!-- Modifiers: Punctuation & Numbers -->
-      <div class="config-group">
-        <button class="config-btn" id="btnPunctuation" title="Toggle Punctuation Mode">@ punctuation</button>
-        <button class="config-btn" id="btnNumbers" title="Toggle Numbers Mode"># numbers</button>
+    <!-- ==================== TEST VIEW ==================== -->
+    <section class="view test-view" id="view-test">
+
+      <!-- Config bar -->
+      <div class="config-bar" id="configBar" role="toolbar" aria-label="Test configuration">
+        <div class="config-group">
+          <button class="config-btn" id="btnPunctuation" type="button" title="Toggle punctuation mode">@ punctuation</button>
+          <button class="config-btn" id="btnNumbers" type="button" title="Toggle numbers mode"># numbers</button>
+        </div>
+        <div class="config-divider"></div>
+        <div class="config-group" id="modeGroup">
+          <button class="config-btn active" data-mode="time" type="button">time</button>
+          <button class="config-btn" data-mode="words" type="button">words</button>
+          <button class="config-btn" data-mode="quote" type="button">quote</button>
+          <button class="config-btn" data-mode="custom" type="button">custom</button>
+        </div>
+        <div class="config-divider" id="subOptionDivider"></div>
+        <div class="config-group" id="subOptionGroup"></div>
       </div>
 
-      <div class="config-divider"></div>
-
-      <!-- Modes: Time, Words, Quote, Custom, Practice -->
-      <div class="config-group">
-        <button class="config-btn active" data-mode="time">time</button>
-        <button class="config-btn" data-mode="words">words</button>
-        <button class="config-btn" data-mode="quote">quote</button>
-        <button class="config-btn" data-mode="custom">custom</button>
-        <button class="config-btn" data-mode="practice">practice</button>
+      <!-- HUD -->
+      <div class="test-hud" id="testHud">
+        <div class="hud-counter" id="hudTimer">30</div>
+        <div class="hud-live-stats">
+          <div><span class="hud-stat-val" id="liveWpm">0</span>wpm</div>
+          <div><span class="hud-stat-val" id="liveAcc">100%</span></div>
+        </div>
       </div>
 
-      <div class="config-divider"></div>
-
-      <!-- Dynamic Sub-Options (e.g. 15, 30, 60, 120) -->
-      <div class="config-group" id="subOptionGroup">
-        <!-- Injected dynamically by JS -->
-      </div>
-    </div>
-
-    <!-- Live HUD: Counter + Subtle Live Stats -->
-    <div class="test-hud" id="testHud">
-      <div class="hud-counter" id="hudTimer">30</div>
-      <div class="hud-live-stats">
-        <div><span class="hud-stat-val" id="liveWpm">0</span>wpm</div>
-        <div><span class="hud-stat-val" id="liveAcc">100</span>%</div>
-      </div>
-    </div>
-
-    <!-- Caps Lock Warning (Hidden by default) -->
-    <div class="caps-lock-warning" id="capsLockWarning" hidden>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L3 13h6v9h6v-9h6z"/></svg>
-      <span>Caps Lock is active</span>
-    </div>
-
-    <!-- Central Typing Box -->
-    <div class="typing-box" id="typingBox" tabindex="0" role="region" aria-label="Typing test stream">
-      <!-- Word Stream Container -->
-      <div class="words-wrapper" id="wordsWrapper">
-        <!-- Smooth Caret -->
-        <div class="caret" id="caret"></div>
+      <div class="caps-lock-warning" id="capsLockWarning" hidden>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L3 13h6v9h6v-9h6z"/></svg>
+        <span>Caps Lock is active</span>
       </div>
 
-      <!-- Unfocused State Overlay Prompt -->
-      <div class="unfocused-overlay" id="unfocusedOverlay" hidden>
-        <span class="unfocused-msg">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-          Click or press any key to focus
-        </span>
+      <!-- Typing box -->
+      <div class="typing-box" id="typingBox" role="application" aria-label="Typing test">
+        <div class="words-wrapper" id="wordsWrapper"></div>
+        <div class="caret" id="caret" aria-hidden="true"></div>
+        <input type="text" class="hidden-input" id="hiddenInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Typing input" tabindex="-1">
+        <div class="unfocused-overlay" id="unfocusedOverlay" hidden>
+          <span class="unfocused-msg">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            Click or press any key to focus
+          </span>
+        </div>
       </div>
 
-      <!-- Hidden Input for Mobile and Physical Input Synchronization -->
-      <input type="text" class="hidden-input" id="hiddenInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
-    </div>
-
-    <!-- Bottom Bar & Restart Controls -->
-    <div class="bottom-bar" id="bottomBar">
-      <button class="restart-btn" id="restartBtn" onclick="restartTest()" title="Restart test (Tab + Enter)">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-      </button>
-      <div class="restart-hint">
-        <span><span class="key-badge">tab</span> + <span class="key-badge">enter</span> &mdash; restart test</span>
-        <span>&bull;</span>
-        <span><span class="key-badge">esc</span> &mdash; command line</span>
+      <!-- Bottom bar -->
+      <div class="bottom-bar" id="bottomBar">
+        <button class="restart-btn" id="restartBtn" type="button" title="Restart test (Tab + Enter)" aria-label="Restart test">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <div class="restart-hint">
+          <span><span class="key-badge">tab</span> + <span class="key-badge">enter</span> &mdash; restart</span>
+          <span>&bull;</span>
+          <span><span class="key-badge">esc</span> &mdash; command line</span>
+          <span>&bull;</span>
+          <span><span class="key-badge">ctrl</span> + <span class="key-badge">backspace</span> &mdash; delete word</span>
+        </div>
+        <div class="mobile-hint">tap the typing area to start typing on your keyboard</div>
       </div>
-    </div>
+    </section>
 
-    <!-- Results Screen (Hidden initially) -->
-    <section class="results-screen" id="resultsCard" hidden>
-      <div id="resPbBanner" class="pb-badge" hidden>🎉 All-Time Personal Best!</div>
+    <!-- ==================== RESULTS VIEW ==================== -->
+    <section class="view results-view" id="view-results" hidden>
+      <div class="pb-badge" id="resPbBanner" hidden>All-Time Personal Best!</div>
 
       <div class="results-hero-grid">
         <div class="results-hero-tile">
@@ -151,110 +135,298 @@
         </div>
       </div>
 
-      <!-- Secondary Metrics -->
       <div class="results-details-grid">
         <div class="detail-item">
           <span class="detail-label">raw wpm</span>
           <span class="detail-val" id="resRawWpm">0</span>
         </div>
         <div class="detail-item">
-          <span class="detail-label">characters</span>
-          <span class="detail-val" id="resChars">0/0/0/0</span>
-        </div>
-        <div class="detail-item">
           <span class="detail-label">consistency</span>
           <span class="detail-val" id="resConsistency">100%</span>
         </div>
         <div class="detail-item">
-          <span class="detail-label">time</span>
-          <span class="detail-val" id="resTime">30s</span>
+          <span class="detail-label">characters</span>
+          <span class="detail-val" id="resChars">0/0/0/0</span>
         </div>
         <div class="detail-item">
           <span class="detail-label">test type</span>
           <span class="detail-val" id="resTestType">time 30</span>
         </div>
+        <div class="detail-item">
+          <span class="detail-label">time</span>
+          <span class="detail-val" id="resTime">0s</span>
+        </div>
       </div>
 
-      <!-- Performance Curve Graph Canvas -->
       <div class="results-chart-box">
         <canvas class="results-chart-canvas" id="resultsChartCanvas"></canvas>
       </div>
 
-      <!-- Action Buttons -->
       <div class="results-actions">
-        <button class="btn-primary" onclick="restartTest()" title="Generate fresh words for a new test">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        <button class="btn-primary" id="btnNextTest" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           next test
         </button>
-        <button class="btn-secondary" onclick="repeatTest()" title="Retype the exact same test sequence">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <button class="btn-secondary" id="btnRepeatTest" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           repeat
         </button>
-        <button class="btn-secondary" id="btnPracticeErrors" onclick="practiceErrors()" title="Practice the specific words you mistyped" hidden>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          practice words
+        <button class="btn-secondary" id="btnPracticeErrors" type="button" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          practice missed words
         </button>
       </div>
     </section>
 
+    <!-- ==================== STATS VIEW ==================== -->
+    <section class="view stats-view" id="view-stats" hidden>
+      <div class="view-head">
+        <h2>stats</h2>
+        <p>your personal bests, progress, and recent tests &mdash; saved locally in this browser</p>
+      </div>
+
+      <div class="stats-container">
+        <div class="stats-section">
+          <div class="section-title">overview</div>
+          <div class="overview-grid" id="statsOverview"></div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">personal bests</div>
+          <div class="pb-grid" id="pbGrid"></div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">wpm progress</div>
+          <div class="chart-box">
+            <canvas id="statsChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">recent tests</div>
+          <div id="statsHistory"></div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">mistyped keys</div>
+          <div class="mistype-grid" id="mistypeGrid"></div>
+        </div>
+
+        <div class="stats-actions">
+          <button class="btn-danger" id="clearStatsBtn" type="button">reset statistics</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SETTINGS VIEW ==================== -->
+    <section class="view settings-view" id="view-settings" hidden>
+      <div class="view-head">
+        <h2>settings</h2>
+        <p>customize themes, typing behavior, and test preferences</p>
+      </div>
+
+      <div class="settings-container">
+        <div class="settings-section">
+          <div class="section-title">theme</div>
+          <div class="theme-grid" id="themeGrid"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">typing</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">font family</span>
+              <span class="setting-desc">monospace font used in the typing area</span>
+            </div>
+            <div class="setting-control segmented" id="fontFamilyControl">
+              <button class="seg-btn" type="button" data-value="JetBrains Mono">JetBrains</button>
+              <button class="seg-btn" type="button" data-value="Roboto Mono">Roboto</button>
+              <button class="seg-btn" type="button" data-value="Space Mono">Space</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">font size</span>
+              <span class="setting-desc">size of the words in the test</span>
+            </div>
+            <div class="setting-control segmented" id="fontSizeControl">
+              <button class="seg-btn" type="button" data-value="small">small</button>
+              <button class="seg-btn" type="button" data-value="medium">medium</button>
+              <button class="seg-btn" type="button" data-value="large">large</button>
+              <button class="seg-btn" type="button" data-value="xlarge">xlarge</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">caret style</span>
+              <span class="setting-desc">shape of the blinking caret</span>
+            </div>
+            <div class="setting-control segmented" id="caretStyleControl">
+              <button class="seg-btn" type="button" data-value="line">line</button>
+              <button class="seg-btn" type="button" data-value="block">block</button>
+              <button class="seg-btn" type="button" data-value="underline">underline</button>
+              <button class="seg-btn" type="button" data-value="off">off</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">smooth caret</span>
+              <span class="setting-desc">animate the caret gliding between letters</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkSmoothCaret">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">live wpm</span>
+              <span class="setting-desc">show live words per minute while typing</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkLiveWpm">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">live accuracy</span>
+              <span class="setting-desc">show live accuracy while typing</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkLiveAcc">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">behavior</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">sound on click</span>
+              <span class="setting-desc">subtle Web Audio key clicks and error sounds</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkSound">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">focus mode</span>
+              <span class="setting-desc">hide header, footer, and controls while a test is active</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkFocusMode">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">confidence mode</span>
+              <span class="setting-desc">disable backspace completely</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkConfidenceMode">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">freedom mode</span>
+              <span class="setting-desc">allow backspace to move into any previous word</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkFreedomMode">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">stop on error</span>
+              <span class="setting-desc">prevent typing past a mistake</span>
+            </div>
+            <div class="setting-control segmented" id="stopOnErrorControl">
+              <button class="seg-btn" type="button" data-value="off">off</button>
+              <button class="seg-btn" type="button" data-value="letter">letter</button>
+              <button class="seg-btn" type="button" data-value="word">word</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">data</div>
+          <div class="data-actions">
+            <button class="btn-secondary" id="exportSettingsBtn" type="button">export settings</button>
+            <button class="btn-secondary" id="importSettingsBtn" type="button">import settings</button>
+            <input type="file" id="importSettingsInput" class="file-input-hidden" accept="application/json,.json">
+            <button class="btn-danger" id="clearAllDataBtn" type="button">clear all data</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Site Footer -->
+  <!-- Footer -->
   <footer class="site-footer">
     <div class="footer-left">
-      <a class="footer-link" href="https://github.com/rupeshishi3-bot/Typing-Website-by-Rupesh-Ishi" target="_blank" rel="noopener">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-        github
-      </a>
-      <a class="footer-link" href="settings.html">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg>
-        customization
-      </a>
-      <span style="opacity:0.6;">v2.0 &bull; static</span>
+      <a class="footer-link" href="https://github.com/rupeshishi3-bot/Typing-Website-by-Rupesh-Ishi" target="_blank" rel="noopener">github</a>
+      <a class="footer-link" href="#settings" data-view="settings">customization</a>
+      <span style="opacity:0.65">v3.0 &bull; client-side</span>
     </div>
-
     <div class="footer-right">
-      <button class="theme-indicator-btn" id="themeIndicatorBtn" title="Click to cycle theme">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 0 0 20z"/></svg>
-        <span id="themeIndicatorText">serika dark</span>
-      </button>
+      <label class="theme-select-label" for="themeSelect">theme</label>
+      <select class="theme-select" id="themeSelect" aria-label="Choose theme"></select>
     </div>
   </footer>
 
   <!-- Command Palette Modal -->
-  <div class="modal-backdrop" id="commandPaletteModal">
+  <div class="modal-backdrop" id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command line" hidden>
     <div class="modal-card">
       <div class="modal-header">
         <span class="modal-title">command line</span>
-        <button class="modal-close-btn" id="commandModalClose">&times;</button>
+        <button class="modal-close-btn" id="commandModalClose" type="button" aria-label="Close command line">&times;</button>
       </div>
-      <input type="text" class="command-input" id="commandInput" placeholder="Type a command or setting..." autocomplete="off">
+      <input type="text" class="command-input" id="commandInput" placeholder="Type a command: theme, mode, stats, restart..." autocomplete="off" spellcheck="false">
       <ul class="command-list" id="commandList"></ul>
     </div>
   </div>
 
   <!-- Custom Text Modal -->
-  <div class="modal-backdrop" id="customTextModal">
+  <div class="modal-backdrop" id="customTextModal" role="dialog" aria-modal="true" aria-label="Custom text" hidden>
     <div class="modal-card">
       <div class="modal-header">
         <span class="modal-title">custom test text</span>
-        <button class="modal-close-btn" id="customCloseBtn">&times;</button>
+        <button class="modal-close-btn" id="customCloseBtn" type="button" aria-label="Close custom text">&times;</button>
       </div>
-      <textarea class="custom-textarea" id="customTextInput" placeholder="Paste or type custom words/sentences here..."></textarea>
-      <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
-        <button class="btn-secondary" onclick="closeCustomModal()">cancel</button>
-        <button class="btn-primary" id="customApplyBtn">apply text</button>
+      <textarea class="custom-textarea" id="customTextInput" placeholder="Paste or type any custom paragraph here..." spellcheck="false"></textarea>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="customCancelBtn" type="button">cancel</button>
+        <button class="btn-primary" id="customApplyBtn" type="button">apply text</button>
       </div>
     </div>
   </div>
 
-  <!-- Scripts (Pure Vanilla JS, Relative Paths) -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
   <script src="data/words.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/word-generator.js"></script>
   <script src="js/statistics.js"></script>
   <script src="js/typing-engine.js"></script>
   <script src="js/app.js"></script>
-
 </body>
 </html>

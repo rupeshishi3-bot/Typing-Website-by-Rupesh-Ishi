@@ -1,47 +1,67 @@
 # Rupesh Ishi Typing
 
-A minimalist, highly customizable Monkeytype-inspired typing test platform built with pure HTML5, CSS3, and modern Vanilla JavaScript.
-
-Designed for distraction-free typing speed improvement with instant visual feedback, smooth caret animations, live analytics, and 10+ custom color palettes.
+A fast, minimalist, Monkeytype-inspired typing test platform built with pure HTML5, CSS3, and vanilla JavaScript. Everything runs client-side and saves settings, results, and personal bests in `localStorage`.
 
 ## Features
 
-- **Minimalist, Distraction-Free UI**: Clean dark aesthetic, warm typography, zero clutter.
-- **Advanced Typing Engine**: Character-by-character live validation, smooth caret animation, instant backspace correction, and multi-line word scrolling.
-- **Multiple Test Modes**:
-  - **Time Mode**: 15s, 30s, 60s, 120s
-  - **Word Mode**: 10, 25, 50, 100 words
-  - **Quote Mode**: Short, medium, and long curated literary and philosophical quotes
-  - **Custom Text**: Practice any custom text, paragraph, or code snippet
-- **Modifiers**:
-  - `@ punctuation`: Smart capitalizations, commas, periods, quotation marks
-  - `# numbers`: Injects realistic multi-digit numbers throughout test
-- **Live HUD**: Real-time timer countdown, live WPM, live Accuracy, and Caps Lock detection.
-- **Detailed Results Screen**:
-  - Net WPM, Raw WPM, Accuracy %, Consistency score
-  - Exact character breakdown (correct, incorrect, extra, missed)
-  - Native Canvas WPM progression line curve
-  - All-time personal best comparison
-- **Deep Customization (`settings.html`)**:
-  - **10 Color Themes**: Serika Dark, Carbon, Nord, Dracula, Cyberpunk, Matrix, Paper Light, Sunset, Botanical, Gruvbox
-  - **Typography**: Space Mono, JetBrains Mono, Roboto Mono, Fira Code
-  - **Caret Styles**: Line, Block, Underline, Outline, Off (with smooth or step motion)
-  - **Modes**: Focus mode, Confidence mode (no backspace), Freedom mode
-  - **Audio Synthesizer**: Web Audio API mechanical key clicks with volume control
-  - **Settings Backup**: Export and import preferences as JSON
-- **Personal Analytics (`stats.html`)**:
-  - Personal records table across all modes
-  - Historical test log stored in `localStorage`
-  - Mistyped keys diagnostic heat-map
-  - Local browser storage with zero external dependencies
-- **Command Line (Palette)**: Press `Ctrl+Shift+P` or `Esc` anywhere to quickly switch themes, modes, and settings from the keyboard.
-- **Mobile Responsive**: Fully responsive layout optimized for Android and touch devices with seamless keyboard input synchronization.
+- **Single-page app with clean view switching**: only one of `test`, `results`, `stats`, or `settings` is visible at a time. Modals are fully hidden until opened.
+- **Core typing engine**:
+  - Character-by-character validation: correct letters use the text color, wrong letters use error red, extra letters use dark red, missed letters are marked.
+  - Smooth blinking caret that glides between characters (with optional non-smooth mode).
+  - `Backspace` for single characters and `Ctrl/Cmd + Backspace` to delete whole words.
+  - Auto-scrolling three-line word viewport that keeps the active line in view without page jumps.
+  - Timer starts automatically on the first keypress; live WPM and accuracy update as you type.
+  - Caps Lock warning banner and click-to-focus overlay.
+- **Modes and modifiers**:
+  - Modes: `time` (15, 30, 60, 120), `words` (10, 25, 50, 100), `quote` (short, medium, long), and `custom` text.
+  - Modifiers: `@ punctuation` and `# numbers`.
+- **Keyboard shortcuts**:
+  - `Tab` then `Enter`: restart the test instantly.
+  - `Esc` or `Ctrl+Shift+P`: open/close the command line palette (themes, modes, toggles, navigation, data reset).
+- **Themes**: Serika Dark (default), Dracula, Nord, Matrix, Catppuccin, Light, Gruvbox, and Carbon. Switch from the footer, Settings, or the command palette.
+- **Results screen**:
+  - WPM, raw WPM, accuracy, consistency, character breakdown (correct/incorrect/extra/missed), test type, and time.
+  - All-Time Personal Best badge, plus `Next Test`, `Repeat`, and `Practice Missed Words`.
+  - Canvas WPM-over-time chart.
+- **Stats**: overview cards, personal bests, WPM progress chart, recent test history, and mistyped-key counts.
+- **Settings**: theme grid, monospace font family, font size, caret style, smooth caret, live stats, sound, focus mode, confidence mode, freedom mode, stop-on-error, export/import settings JSON, and clear data.
+- **Mobile-friendly**: tapping the typing area focuses an invisible input to summon the Android/iOS virtual keyboard; responsive layout for small screens.
 
-## Technology Stack
+## Files
 
-- **HTML5** & semantic markup
-- **CSS3** with CSS custom properties and responsive media queries
-- **Vanilla JavaScript (ES2022)**
-- **Web Audio API** for real-time sound synthesis
-- **HTML5 Canvas** for smooth charting without external libraries
-- **100% Static**: Directly deployable on GitHub Pages with zero build step or backend required.
+- `index.html` — single-page shell for all views and modals
+- `css/themes.css` — theme palettes and CSS variables
+- `css/style.css` — layout, typing box, caret, results, stats, settings, modals
+- `css/responsive.css` — mobile and small-screen adjustments
+- `js/settings.js` — settings storage and theme application
+- `js/word-generator.js` — word, quote, custom, and practice text generation
+- `js/statistics.js` — localStorage history, personal bests, mistypes, canvas charts
+- `js/typing-engine.js` — typing validation, caret, scrolling, timers, input handling
+- `js/app.js` — routing, config bar, command palette, results, stats, settings views
+- `data/words.js` — word lists and quotes
+- `stats.html` / `settings.html` — redirects into the SPA views for backwards compatibility
+- `server.js` — optional Express static server (port `8080` by default)
+- `tests/stage3_scenarios.js` — engine and generator test harness
+
+## Run
+
+Any static server works. For example:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080`.
+
+With Node and Express installed:
+
+```bash
+npm install
+npm start
+```
+
+## Test
+
+```bash
+npm test
+```

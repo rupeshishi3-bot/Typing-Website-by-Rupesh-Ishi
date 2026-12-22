@@ -1,6 +1,6 @@
 /**
- * Word Generator for Monkeytype-inspired Typing Platform
- * Generates stream of words customized to mode, difficulty, punctuation, and numbers
+ * Word Generator — produces word streams for time, words, quote, custom,
+ * and practice modes with optional punctuation and numbers.
  */
 
 function generateWords(options = {}) {
@@ -16,117 +16,111 @@ function generateWords(options = {}) {
     customText = ''
   } = options;
 
-  // 1. Custom Text Mode
+  // Custom text mode
   if (mode === 'custom') {
-    if (customText && customText.trim().length > 0) {
+    if (typeof customText === 'string' && customText.trim().length > 0) {
       return customText.trim().split(/\s+/).filter(Boolean);
     }
-    return ["the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"];
+    return ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog'];
   }
 
-  // 2. Quote Mode
+  // Quote mode
   if (mode === 'quote') {
-    const quotesPool = (window.QUOTES && window.QUOTES[quoteOption]) || (window.QUOTES && window.QUOTES.medium) || [];
-    if (quotesPool.length > 0) {
-      const selected = quotesPool[Math.floor(Math.random() * quotesPool.length)];
+    const pool = (window.QUOTES && window.QUOTES[quoteOption]) ||
+      (window.QUOTES && window.QUOTES.medium) || [];
+    if (pool.length > 0) {
+      const selected = pool[Math.floor(Math.random() * pool.length)];
       return {
         words: selected.text.trim().split(/\s+/).filter(Boolean),
-        author: selected.author
+        author: selected.author || ''
       };
     }
-    return ["simplicity", "is", "the", "prerequisite", "for", "reliability."];
+    return { words: ['simplicity', 'is', 'the', 'prerequisite', 'for', 'reliability.'], author: '' };
   }
 
-  // 3. Practice Mode (Weak words drill or untimed zen)
+  const dictionary = (difficulty === 'expert' && window.ADVANCED_WORDS)
+    ? window.ADVANCED_WORDS
+    : (window.COMMON_WORDS || ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog']);
+
+  // Practice mode: drill weak words or a random untimed stream
   if (mode === 'practice') {
-    const baseDictionary = (difficulty === 'expert' && window.ADVANCED_WORDS) 
-      ? window.ADVANCED_WORDS 
-      : (window.COMMON_WORDS || ["the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"]);
+    const mistypes = (window.Statistics && window.Statistics.getMistypes)
+      ? window.Statistics.getMistypes()
+      : {};
+    const topKeys = Object.entries(mistypes)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(entry => entry[0]);
 
-    if (practiceOption === 'zen') {
-      const zenWords = [];
-      for (let i = 0; i < 60; i++) {
-        zenWords.push(baseDictionary[Math.floor(Math.random() * baseDictionary.length)]);
-      }
-      return zenWords;
+    let pool = dictionary;
+    if (practiceOption !== 'zen' && topKeys.length > 0) {
+      const filtered = dictionary.filter(word => topKeys.some(key => word.includes(key)));
+      if (filtered.length >= 12) pool = filtered;
     }
 
-    const mistypes = (window.Statistics && window.Statistics.getMistypes) ? window.Statistics.getMistypes() : {};
-    const topKeys = Object.entries(mistypes).sort((a, b) => b[1] - a[1]).slice(0, 5).map(e => e[0]);
-
-    let filtered = baseDictionary;
-    if (topKeys.length > 0) {
-      filtered = baseDictionary.filter(w => topKeys.some(k => w.includes(k)));
-      if (filtered.length < 15) filtered = baseDictionary;
+    const count = practiceOption === 'zen' ? 50 : 30;
+    const result = [];
+    for (let i = 0; i < count; i++) {
+      result.push(pool[Math.floor(Math.random() * pool.length)]);
     }
-
-    const practiceWords = [];
-    for (let i = 0; i < 40; i++) {
-      practiceWords.push(filtered[Math.floor(Math.random() * filtered.length)]);
-    }
-    return practiceWords;
+    return result;
   }
 
-  // 3. Time or Word Mode
-  let targetCount = 60;
+  // Time mode generates a generous pool; words mode uses the exact count
+  let targetCount;
   if (mode === 'words') {
     targetCount = parseInt(wordOption, 10) || 50;
-  } else if (mode === 'time') {
-    // Generate plenty of words so the user never runs out during the timer
+  } else {
     const seconds = parseInt(timeOption, 10) || 30;
-    targetCount = Math.max(Math.round(seconds * 3.5), 60);
+    targetCount = Math.max(Math.round(seconds * 4), 70);
   }
 
-  const baseDictionary = (difficulty === 'expert' && window.ADVANCED_WORDS) 
-    ? window.ADVANCED_WORDS 
-    : (window.COMMON_WORDS || ["the", "be", "to", "of", "and", "a", "in", "that", "have", "it"]);
-
   const punctuationMarks = [',', '.', '!', '?', ';', ':'];
-  const words = [];
-
-  let capitalizeNext = punctuation; // Start with capitalized first word if punctuation mode enabled
+  const result = [];
+  let capitalizeNext = punctuation;
 
   for (let i = 0; i < targetCount; i++) {
-    // Number insertion check
     if (numbers && Math.random() < 0.15) {
-      const numType = Math.random();
-      let numStr = '';
-      if (numType < 0.4) {
-        numStr = String(Math.floor(Math.random() * 90 + 10)); // 2-digit: 10-99
-      } else if (numType < 0.75) {
-        numStr = String(Math.floor(Math.random() * 900 + 100)); // 3-digit: 100-999
-      } else {
-        numStr = String(Math.floor(Math.random() * 9000 + 1000)); // 4-digit: 1000-9999
-      }
-      words.push(numStr);
+      const r = Math.random();
+      let num;
+      if (r < 0.4) num = Math.floor(Math.random() * 90) + 10;
+      else if (r < 0.75) num = Math.floor(Math.random() * 900) + 100;
+      else num = Math.floor(Math.random() * 9000) + 1000;
+      result.push(String(num));
       capitalizeNext = false;
       continue;
     }
 
-    // Pick random word
-    let word = baseDictionary[Math.floor(Math.random() * baseDictionary.length)].toLowerCase();
+    let word = dictionary[Math.floor(Math.random() * dictionary.length)].toLowerCase();
 
-    // Punctuation and capitalization handling
     if (punctuation) {
       if (capitalizeNext) {
         word = word.charAt(0).toUpperCase() + word.slice(1);
         capitalizeNext = false;
       }
 
-      // Add trailing punctuation randomly (every 4-7 words, or at end)
       if (i > 0 && Math.random() < 0.22) {
         const mark = punctuationMarks[Math.floor(Math.random() * punctuationMarks.length)];
         word += mark;
         if (mark === '.' || mark === '!' || mark === '?') {
-          capitalizeNext = true; // Capitalize subsequent word
+          capitalizeNext = true;
         }
       }
     }
 
-    words.push(word);
+    result.push(word);
   }
 
-  return words;
+  // Guarantee modifiers appear when the user explicitly enabled them
+  if (numbers && !result.some(word => /^[0-9]+$/.test(word)) && result.length > 4) {
+    result[4] = String(Math.floor(Math.random() * 900) + 100);
+  }
+  if (punctuation && !result.some(word => /[,.!?;:]/.test(word)) && result.length > 2) {
+    result[1] = result[1].replace(/[,.!?;:]$/, '') + '.';
+    result[2] = result[2].charAt(0).toUpperCase() + result[2].slice(1);
+  }
+
+  return result;
 }
 
 if (typeof window !== 'undefined') {

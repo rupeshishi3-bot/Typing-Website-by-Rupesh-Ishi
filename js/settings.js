@@ -1,182 +1,177 @@
 /**
- * Settings Manager for Monkeytype-inspired Typing Platform
- * Persists all customization in localStorage
+ * Settings Manager — persists preferences in localStorage and applies
+ * themes, fonts, caret styles, and behavior flags to the document.
  */
 
-const SETTINGS_KEY = 'monkey_settings';
+const SETTINGS_KEY = 'rupesh_typing_settings_v1';
 
 const DEFAULT_SETTINGS = {
   theme: 'serika-dark',
-  mode: 'time',             // 'time' | 'words' | 'quote' | 'custom'
-  timeOption: 30,           // 15, 30, 60, 120
-  wordOption: 50,           // 10, 25, 50, 100
-  quoteOption: 'medium',    // 'short', 'medium', 'long'
+  mode: 'time',              // time | words | quote | custom
+  timeOption: 30,            // 15, 30, 60, 120
+  wordOption: 50,            // 10, 25, 50, 100
+  quoteOption: 'medium',     // short, medium, long
+  practiceOption: 'weak words',
   punctuation: false,
   numbers: false,
-  difficulty: 'normal',     // 'normal', 'expert', 'master'
-  fontFamily: 'Space Mono',
-  fontSize: 'medium',       // 'small', 'medium', 'large', 'xlarge'
-  caretStyle: 'line',       // 'line', 'block', 'underline', 'outline', 'off'
+  difficulty: 'normal',
+  fontFamily: 'JetBrains Mono',
+  fontSize: 'medium',        // small | medium | large | xlarge
+  caretStyle: 'line',        // line | block | underline | off
   smoothCaret: true,
-  soundOnClick: 'click',    // 'off', 'click', 'beep', 'pop'
-  soundVolume: 0.1,
+  sound: true,
+  soundOnClick: 'click',
+  soundVolume: 0.08,
   showLiveWpm: true,
   showLiveAcc: true,
-  showTimer: true,
   focusMode: false,
-  confidenceMode: false,    // no backspace allowed
-  freedomMode: false,       // backspace any word
-  stopOnError: 'off',       // 'off', 'letter', 'word'
+  confidenceMode: false,
+  freedomMode: false,
+  stopOnError: 'off',        // off | letter | word
   customText: ''
 };
 
-const THEMES_LIST = [
-  { id: 'serika-dark', name: 'Serika Dark', primary: '#e2b714', bg: '#323437' },
-  { id: 'carbon', name: 'Carbon', primary: '#f66e0d', bg: '#313131' },
-  { id: 'nord', name: 'Nord', primary: '#88c0d0', bg: '#242933' },
-  { id: 'dracula', name: 'Dracula', primary: '#ff79c6', bg: '#282a36' },
-  { id: 'cyberpunk', name: 'Cyberpunk', primary: '#05d9e8', bg: '#0b0a1a' },
-  { id: 'matrix', name: 'Matrix', primary: '#15ff00', bg: '#080d08' },
-  { id: 'paper-light', name: 'Paper Light', primary: '#0969da', bg: '#f6f8fa' },
-  { id: 'sunset', name: 'Sunset', primary: '#f39c12', bg: '#1a162b' },
-  { id: 'botanical', name: 'Botanical', primary: '#7eb09b', bg: '#1b2621' },
-  { id: 'gruvbox', name: 'Gruvbox', primary: '#fabd2f', bg: '#282828' }
+const THEMES = [
+  { id: 'serika-dark', name: 'Serika Dark', bg: '#323437', main: '#e2b714', sub: '#646669', text: '#d1d0c5', error: '#ca4754', subAlt: '#2c2e31' },
+  { id: 'dracula', name: 'Dracula', bg: '#282a36', main: '#bd93f9', sub: '#6272a4', text: '#f8f8f2', error: '#ff5555', subAlt: '#21222c' },
+  { id: 'nord', name: 'Nord', bg: '#2e3440', main: '#88c0d0', sub: '#4c566a', text: '#d8dee9', error: '#bf616a', subAlt: '#272c36' },
+  { id: 'matrix', name: 'Matrix', bg: '#0d0208', main: '#15ff00', sub: '#008f11', text: '#00ff41', error: '#ff3131', subAlt: '#050a05' },
+  { id: 'catppuccin', name: 'Catppuccin', bg: '#1e1e2e', main: '#cba6f7', sub: '#6c7086', text: '#cdd6f4', error: '#f38ba8', subAlt: '#181825' },
+  { id: 'light', name: 'Light', bg: '#eaeef2', main: '#0969da', sub: '#6e7781', text: '#24292f', error: '#cf222e', subAlt: '#dfe5ea' },
+  { id: 'gruvbox', name: 'Gruvbox', bg: '#282828', main: '#fabd2f', sub: '#a89984', text: '#ebdbb2', error: '#fb4934', subAlt: '#1d2021' },
+  { id: 'carbon', name: 'Carbon', bg: '#313131', main: '#f66e0d', sub: '#828282', text: '#f5e6c8', error: '#e63946', subAlt: '#2b2b2b' }
 ];
 
-const FONTS_LIST = [
-  'Space Mono',
-  'JetBrains Mono',
-  'Roboto Mono',
-  'Fira Code',
-  'monospace'
-];
+const FONTS = ['JetBrains Mono', 'Roboto Mono', 'Space Mono'];
+
+const FONT_SIZE_MAP = {
+  small: { size: '1.2rem', line: '2rem' },
+  medium: { size: '1.5rem', line: '2.4rem' },
+  large: { size: '1.75rem', line: '2.7rem' },
+  xlarge: { size: '2rem', line: '3.1rem' }
+};
 
 let currentSettings = { ...DEFAULT_SETTINGS };
 
-function initSettings() {
+function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
-      currentSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        currentSettings = { ...DEFAULT_SETTINGS, ...parsed };
+      }
     }
   } catch (e) {
-    console.warn('Failed to parse settings from localStorage, using defaults', e);
+    currentSettings = { ...DEFAULT_SETTINGS };
   }
-  applySettings(currentSettings);
+
+  // Validate values that drive CSS/layout
+  if (!THEMES.some(t => t.id === currentSettings.theme)) currentSettings.theme = 'serika-dark';
+  if (!FONT_SIZE_MAP[currentSettings.fontSize]) currentSettings.fontSize = 'medium';
+  if (!['line', 'block', 'underline', 'off'].includes(currentSettings.caretStyle)) {
+    currentSettings.caretStyle = 'line';
+  }
+  if (!['time', 'words', 'quote', 'custom'].includes(currentSettings.mode)) {
+    currentSettings.mode = 'time';
+  }
   return currentSettings;
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(currentSettings));
+  } catch (e) {
+    // Storage can be unavailable in private modes; the app still works in memory.
+  }
 }
 
 function getSettings() {
   return currentSettings;
 }
 
-function updateSettings(patch) {
-  currentSettings = { ...currentSettings, ...patch };
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(currentSettings));
-  } catch (e) {
-    console.warn('Failed to save settings', e);
-  }
+function initSettings() {
+  loadSettings();
   applySettings(currentSettings);
-  window.dispatchEvent(new CustomEvent('settings-changed', { detail: currentSettings }));
+  return currentSettings;
+}
+
+function getTheme(themeId) {
+  return THEMES.find(t => t.id === themeId) || THEMES[0];
 }
 
 function applySettings(settings) {
   const html = document.documentElement;
+  const theme = getTheme(settings.theme);
 
-  // 1. Apply Theme
-  html.setAttribute('data-theme', settings.theme || 'serika-dark');
+  html.setAttribute('data-theme', theme.id);
+  html.setAttribute('data-caret', settings.caretStyle || 'line');
+  html.classList.toggle('no-smooth', settings.smoothCaret === false);
 
-  // 2. Apply Font Family
-  if (settings.fontFamily) {
-    document.documentElement.style.setProperty('--font-family', `"${settings.fontFamily}", monospace`);
-  }
+  const font = FONTS.includes(settings.fontFamily) ? settings.fontFamily : FONTS[0];
+  html.style.setProperty('--font-family', `"${font}", "JetBrains Mono", monospace`);
 
-  // 3. Apply Font Size
-  const sizeMap = {
-    small: '1.25rem',
-    medium: '1.6rem',
-    large: '1.9rem',
-    xlarge: '2.2rem'
-  };
-  const lineHeightMap = {
-    small: '1.9rem',
-    medium: '2.4rem',
-    large: '2.8rem',
-    xlarge: '3.3rem'
-  };
-  const boxHeightMap = {
-    small: '5.7rem',
-    medium: '7.2rem',
-    large: '8.4rem',
-    xlarge: '9.9rem'
-  };
+  const metrics = FONT_SIZE_MAP[settings.fontSize] || FONT_SIZE_MAP.medium;
+  html.style.setProperty('--typing-font-size', metrics.size);
+  html.style.setProperty('--typing-line-height', metrics.line);
 
-  const selectedSize = settings.fontSize || 'medium';
-  const typingBox = document.querySelector('.typing-box');
-  if (typingBox) {
-    if (typeof window !== 'undefined' && window.innerWidth > 900) {
-      typingBox.style.fontSize = sizeMap[selectedSize] || sizeMap.medium;
-      typingBox.style.lineHeight = lineHeightMap[selectedSize] || lineHeightMap.medium;
-      typingBox.style.height = boxHeightMap[selectedSize] || boxHeightMap.medium;
-    } else {
-      typingBox.style.fontSize = '';
-      typingBox.style.lineHeight = '';
-      typingBox.style.height = '';
-    }
-  }
+  const select = document.getElementById('themeSelect');
+  if (select && select.value !== theme.id) select.value = theme.id;
 
-  // 4. Apply Caret Style
-  const caret = document.querySelector('.caret');
-  if (caret) {
-    caret.className = 'caret';
-    if (settings.caretStyle) {
-      caret.classList.add(`style-${settings.caretStyle}`);
-    }
-    if (!settings.smoothCaret) {
-      caret.style.transition = 'none';
-    } else {
-      caret.style.transition = 'left 0.09s ease-out, top 0.12s ease-out';
-    }
-  }
+  window.dispatchEvent(new CustomEvent('typing-settings-applied', { detail: settings }));
+}
 
-  // 5. Update Theme Indicator Button
-  const themeBtn = document.getElementById('themeIndicatorText');
-  if (themeBtn) {
-    const curTheme = THEMES_LIST.find(t => t.id === settings.theme);
-    themeBtn.textContent = curTheme ? curTheme.name.toLowerCase() : settings.theme;
+function updateSettings(patch) {
+  currentSettings = { ...currentSettings, ...patch };
+  saveSettings();
+  applySettings(currentSettings);
+  window.dispatchEvent(new CustomEvent('typing-settings-changed', { detail: currentSettings }));
+  return currentSettings;
+}
+
+function resetStats() {
+  if (window.Statistics && typeof window.Statistics.clearAllData === 'function') {
+    window.Statistics.clearAllData();
   }
 }
 
 function exportSettings() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentSettings, null, 2));
-  const dlAnchor = document.createElement('a');
-  dlAnchor.setAttribute("href", dataStr);
-  dlAnchor.setAttribute("download", `monkeytype_settings_${Date.now()}.json`);
-  dlAnchor.click();
+  try {
+    const dataStr = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(currentSettings, null, 2));
+    const anchor = document.createElement('a');
+    anchor.setAttribute('href', dataStr);
+    anchor.setAttribute('download', `rupesh-typing-settings-${Date.now()}.json`);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function importSettings(jsonStr) {
   try {
     const parsed = JSON.parse(jsonStr);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
     updateSettings(parsed);
     return true;
   } catch (e) {
-    alert("Invalid settings JSON file.");
     return false;
   }
 }
 
-// Global exposure
 if (typeof window !== 'undefined') {
   window.Settings = {
     init: initSettings,
     get: getSettings,
     update: updateSettings,
     apply: applySettings,
-    THEMES: THEMES_LIST,
-    FONTS: FONTS_LIST,
+    getTheme,
     export: exportSettings,
-    import: importSettings
+    import: importSettings,
+    THEMES,
+    FONTS,
+    DEFAULTS: DEFAULT_SETTINGS
   };
 }

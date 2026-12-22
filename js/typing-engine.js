@@ -1,7 +1,7 @@
 /**
- * Typing Engine for Monkeytype-inspired Typing Platform
- * Core logic for character-by-character validation, smooth caret positioning,
- * live stats, audio feedback, and responsive input synchronization.
+ * Typing Engine
+ * Character-by-character validation, smooth caret, auto-scrolling 3-line
+ * word viewport, timers, live stats, and mobile keyboard input handling.
  */
 
 class TypingEngine {
@@ -14,61 +14,81 @@ class TypingEngine {
     this.liveWpmEl = options.liveWpmEl || document.getElementById('liveWpm');
     this.liveAccEl = options.liveAccEl || document.getElementById('liveAcc');
     this.capsLockWarning = options.capsLockWarning || document.getElementById('capsLockWarning');
-
+    this.unfocusedOverlay = options.unfocusedOverlay || document.getElementById('unfocusedOverlay');
     this.onComplete = options.onComplete || (() => {});
 
-    // State
+    // Word state
     this.words = [];
+    this.typedWords = [];
+    this.submitted = [];
+    this.wordMissed = [];
+    this.spaceCorrected = [];
+
     this.currentWordIdx = 0;
     this.currentLetterIdx = 0;
-    this.wordEntries = []; // array of { typed: string, original: string, isCorrect: boolean }
 
+    // Test lifecycle
     this.isActive = false;
     this.isFinished = false;
     this.startTime = null;
     this.timerInterval = null;
-    this.liveStatsInterval = null;
+    this.caretTypingTimeout = null;
+    this.tabTimeout = null;
 
+    // Configuration
     this.mode = 'time';
-    this.timeLimit = 30; // seconds for time mode
+    this.timeLimit = 30;
+    this.wordLimit = 50;
+    this.quoteOption = 'medium';
+    this.customOption = null;
+    this.quoteAuthor = null;
+
+    // Live metrics
     this.timeRemaining = 30;
     this.elapsedSeconds = 0;
+    this.lastRecordedSecond = 0;
+    this.scrollOffset = 0;
+    this.tabPressed = false;
+    this.suppressInputUntil = 0;
 
     this.correctChars = 0;
-    this.totalErrors = 0;  // Total mistake keypresses made (both corrected and uncorrected)
+    this.totalErrors = 0;     // Historical incorrect keypresses (never reduced)
     this.extraChars = 0;
     this.missedChars = 0;
     this.totalKeyStrokes = 0;
-
-    this.wpmHistory = []; // [ { second: 1, wpm: 65, rawWpm: 70, errors: 1 } ]
-    this.secondKeyStrokes = 0;
     this.secondErrors = 0;
+    this.wpmHistory = [];
 
-    // Web Audio Synthesizer
+    // Audio
     this.audioCtx = null;
 
     this.bindEvents();
   }
 
+  /* ============================================================
+     AUDIO
+     ============================================================ */
   initAudio() {
     if (!this.audioCtx && typeof window !== 'undefined') {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (AudioContextClass) {
-        this.audioCtx = new AudioContextClass();
+        try {
+          this.audioCtx = new AudioContextClass();
+        } catch (e) {
+          this.audioCtx = null;
+        }
       }
     }
   }
 
   playSound(type = 'click') {
     const settings = window.Settings ? window.Settings.get() : {};
-    if (settings.soundOnClick === 'off') return;
+    if (settings.sound === false || settings.soundOnClick === 'off') return;
 
     try {
       this.initAudio();
       if (!this.audioCtx) return;
-      if (this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
-      }
+      if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
 
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
@@ -76,150 +96,205 @@ class TypingEngine {
       gain.connect(this.audioCtx.destination);
 
       const now = this.audioCtx.currentTime;
-      const vol = settings.soundVolume !== undefined ? settings.soundVolume : 0.08;
+      const vol = typeof settings.soundVolume === 'number' ? settings.soundVolume : 0.08;
 
       if (type === 'error') {
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(140, now);
-        gain.gain.setValueAtTime(vol * 1.3, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.frequency.setValueAtTime(150, now);
+        gain.gain.setValueAtTime(Math.max(vol * 1.1, 0.005), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
         osc.start(now);
         osc.stop(now + 0.065);
       } else {
-        // Crisp mechanical click
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(750, now);
-        osc.frequency.exponentialRampToValueAtTime(260, now + 0.025);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+        osc.frequency.setValueAtTime(720, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.025);
+        gain.gain.setValueAtTime(Math.max(vol, 0.004), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
         osc.start(now);
-        osc.stop(now + 0.03);
+        osc.stop(now + 0.032);
       }
-    } catch (e) {}
+    } catch (e) {
+      // Audio is purely optional.
+    }
   }
 
+  /* ============================================================
+     EVENTS
+     ============================================================ */
   bindEvents() {
-    // Focus capture on typing box or unfocused overlay
     if (this.typingBox) {
       this.typingBox.addEventListener('click', () => this.focusInput());
     }
 
-    const unfocused = document.getElementById('unfocusedOverlay');
-    if (unfocused) {
-      unfocused.addEventListener('click', (e) => {
-        e.stopPropagation();
+    if (this.unfocusedOverlay) {
+      this.unfocusedOverlay.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
         this.focusInput();
       });
     }
 
-    // Physical Keyboard Events (Desktop)
-    window.addEventListener('keydown', (e) => this.handleKeyDown(e));
-    window.addEventListener('keyup', (e) => this.handleKeyUp(e));
-
-    // Hidden Input for mobile touch keyboards and IME input
     if (this.hiddenInput) {
       this.hiddenInput.addEventListener('input', (e) => this.handleInput(e));
-      this.hiddenInput.addEventListener('focus', () => {
-        const overlay = document.getElementById('unfocusedOverlay');
-        if (overlay) overlay.hidden = true;
-      });
+      this.hiddenInput.addEventListener('focus', () => this.hideOverlay());
       this.hiddenInput.addEventListener('blur', () => {
-        // Only show overlay if test is actively running and not finished
-        if (!this.isFinished && this.isActive) {
-          const overlay = document.getElementById('unfocusedOverlay');
-          if (overlay) overlay.hidden = false;
-        }
+        if (!this.isFinished && !this.isModalOpen()) this.showOverlay();
       });
     }
 
-    // Window resize recalculation for smooth caret coordinates and word wrapping
-    window.addEventListener('resize', () => {
-      const currentWordEl = this.wordsWrapper ? this.wordsWrapper.children[this.currentWordIdx] : null;
-      if (currentWordEl) this.scrollWordIntoView(currentWordEl);
-      this.updateCaretPosition();
-    });
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', (e) => this.handleKeyDown(e));
+      window.addEventListener('keyup', (e) => this.handleKeyUp(e));
+      window.addEventListener('resize', () => {
+        if (!this.wordsWrapper || this.currentWordIdx >= this.words.length) return;
+        const active = this.getWordEl(this.currentWordIdx);
+        if (active) this.scrollWordIntoView(active);
+        this.updateCaretPosition();
+      });
+    }
+  }
+
+  isModalOpen() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+    return !!document.querySelector('.modal-backdrop.open');
+  }
+
+  isTouchDevice() {
+    try {
+      if (typeof window.matchMedia === 'function') {
+        return window.matchMedia('(pointer: coarse)').matches;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  showOverlay() {
+    if (this.unfocusedOverlay) this.unfocusedOverlay.hidden = false;
+  }
+
+  hideOverlay() {
+    if (this.unfocusedOverlay) this.unfocusedOverlay.hidden = true;
   }
 
   focusInput() {
-    if (this.hiddenInput) {
+    if (!this.hiddenInput || this.isFinished) return;
+    try {
       this.hiddenInput.focus({ preventScroll: true });
+    } catch (e) {
+      try { this.hiddenInput.focus(); } catch (err) { /* ignore */ }
     }
-    const unfocused = document.getElementById('unfocusedOverlay');
-    if (unfocused) unfocused.hidden = true;
+    this.hideOverlay();
   }
 
-  start(wordsList, options = {}) {
-    this.reset();
+  blurInput() {
+    if (this.hiddenInput && typeof this.hiddenInput.blur === 'function') {
+      this.hiddenInput.blur();
+    }
+  }
 
-    this.words = [...wordsList];
-    this.mode = options.mode || 'time';
-    this.timeLimit = options.timeOption || 30;
-    this.timeRemaining = this.timeLimit;
+  /* ============================================================
+     LIFECYCLE
+     ============================================================ */
+  start(wordsList, options = {}) {
+    const settings = window.Settings ? window.Settings.get() : {};
+    this.words = Array.isArray(wordsList) ? [...wordsList] : [];
+    this.mode = options.mode || settings.mode || 'time';
+    this.timeLimit = Number(options.timeOption) || Number(settings.timeOption) || 30;
+    this.wordLimit = Number(options.wordOption) || Number(settings.wordOption) || this.words.length || 50;
+    this.quoteOption = options.quoteOption || settings.quoteOption || 'medium';
+    this.customOption = options.customOption !== undefined ? options.customOption : null;
     this.quoteAuthor = options.quoteAuthor || null;
 
-    // Render words in DOM
+    this.reset();
+
+    this.timeRemaining = this.timeLimit;
     this.renderWords();
-
-    // Initial HUD update
     this.updateHud();
+    this.updateLiveStats();
 
-    // Position caret at start
+    if (this.isTouchDevice()) {
+      this.showOverlay();
+    }
+
+    // Position the caret once layout is available
     setTimeout(() => {
-      this.updateCaretPosition();
-      this.focusInput();
+      if (this.currentWordIdx < this.words.length) {
+        const active = this.getWordEl(this.currentWordIdx);
+        if (active) this.scrollWordIntoView(active);
+        this.updateCaretPosition();
+      }
+      if (!this.isTouchDevice()) this.focusInput();
     }, 25);
   }
 
   reset() {
-    clearInterval(this.timerInterval);
-    clearInterval(this.liveStatsInterval);
-    this.timerInterval = null;
-    this.liveStatsInterval = null;
-
-    this.currentWordIdx = 0;
-    this.currentLetterIdx = 0;
-    this.wordEntries = [];
+    this.clearTimers();
+    if (this.caretTypingTimeout) {
+      clearTimeout(this.caretTypingTimeout);
+      this.caretTypingTimeout = null;
+    }
+    if (this.tabTimeout) {
+      clearTimeout(this.tabTimeout);
+      this.tabTimeout = null;
+    }
 
     this.isActive = false;
     this.isFinished = false;
     this.startTime = null;
     this.elapsedSeconds = 0;
+    this.lastRecordedSecond = 0;
+    this.currentWordIdx = 0;
+    this.currentLetterIdx = 0;
 
     this.correctChars = 0;
     this.totalErrors = 0;
     this.extraChars = 0;
     this.missedChars = 0;
     this.totalKeyStrokes = 0;
-
-    this.wpmHistory = [];
-    this.secondKeyStrokes = 0;
     this.secondErrors = 0;
+    this.wpmHistory = [];
+    this.scrollOffset = 0;
+    this.tabPressed = false;
+    this.suppressInputUntil = 0;
+    this.timeRemaining = this.timeLimit || 30;
+
+    this.typedWords = this.words.map(() => '');
+    this.submitted = this.words.map(() => false);
+    this.wordMissed = this.words.map(() => 0);
+    this.spaceCorrected = this.words.map(() => false);
 
     if (this.wordsWrapper) {
       this.wordsWrapper.style.transform = 'translateY(0px)';
     }
-
-    if (this.hiddenInput) {
-      this.hiddenInput.value = '';
-    }
-
-    if (this.liveWpmEl) {
-      this.liveWpmEl.textContent = '0';
-    }
-    if (this.liveAccEl) {
-      this.liveAccEl.textContent = '100%';
-    }
-
-    const unfocused = document.getElementById('unfocusedOverlay');
-    if (unfocused) unfocused.hidden = true;
-
-    document.body.classList.remove('focus-mode');
+    if (this.hiddenInput) this.hiddenInput.value = '';
+    if (this.liveWpmEl) this.liveWpmEl.textContent = '0';
+    if (this.liveAccEl) this.liveAccEl.textContent = '100%';
+    if (this.caret) this.caret.classList.remove('typing');
+    if (document.body) document.body.classList.remove('focus-mode');
+    this.hideOverlay();
+    if (this.capsLockWarning) this.capsLockWarning.hidden = true;
   }
 
+  clearTimers() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+
+  stopTimers() {
+    this.clearTimers();
+    this.isActive = false;
+    if (document.body) document.body.classList.remove('focus-mode');
+  }
+
+  /* ============================================================
+     RENDERING
+     ============================================================ */
   getWordEl(index) {
     if (!this.wordsWrapper) return null;
     const el = this.wordsWrapper.children[index];
-    return (el && el.classList && el.classList.contains('word')) ? el : null;
+    return el && el.classList && el.classList.contains('word') ? el : null;
   }
 
   renderWords() {
@@ -227,33 +302,79 @@ class TypingEngine {
     this.wordsWrapper.innerHTML = '';
 
     const frag = document.createDocumentFragment();
-
-    this.words.forEach((wordText, wordIdx) => {
-      const wordEl = document.createElement('div');
-      wordEl.className = 'word' + (wordIdx === 0 ? ' active' : '');
-      wordEl.dataset.wordIndex = wordIdx;
-
-      for (let i = 0; i < wordText.length; i++) {
-        const letterEl = document.createElement('span');
-        letterEl.className = 'letter';
-        letterEl.textContent = wordText[i];
-        letterEl.dataset.letterIndex = i;
-        wordEl.appendChild(letterEl);
-      }
-
-      frag.appendChild(wordEl);
-      this.wordEntries.push({ typed: '', original: wordText, isCorrect: false });
+    this.words.forEach((word, index) => {
+      frag.appendChild(this.buildWordElement(index));
     });
-
     this.wordsWrapper.appendChild(frag);
 
-    // Re-attach caret inside wordsWrapper AFTER words so word indices strictly match children indices
-    if (this.caret) {
-      this.wordsWrapper.appendChild(this.caret);
+    if (this.caret && this.caret.parentNode !== this.wordsWrapper) {
+      // Caret lives in the typing box; keep it out of the word list.
     }
   }
 
+  buildWordElement(index) {
+    const wordEl = document.createElement('div');
+    wordEl.className = 'word';
+    wordEl.dataset.wordIndex = index;
+    const original = this.words[index] || '';
+    for (let i = 0; i < original.length; i++) {
+      const span = document.createElement('span');
+      span.className = 'letter';
+      span.textContent = original[i];
+      wordEl.appendChild(span);
+    }
+    if (index === this.currentWordIdx) wordEl.classList.add('active');
+    return wordEl;
+  }
+
+  renderWord(index) {
+    const wordEl = this.getWordEl(index);
+    if (!wordEl) return;
+
+    const original = this.words[index] || '';
+    const typed = this.typedWords[index] || '';
+    const total = Math.max(original.length, typed.length);
+    let hasError = false;
+
+    wordEl.innerHTML = '';
+
+    for (let i = 0; i < total; i++) {
+      const span = document.createElement('span');
+      let cls = 'letter';
+
+      if (i < original.length) {
+        span.textContent = original[i];
+        if (i < typed.length) {
+          if (typed[i] === original[i]) {
+            cls += ' correct';
+          } else {
+            cls += ' incorrect';
+            hasError = true;
+          }
+        } else if (this.submitted[index]) {
+          cls += ' missed';
+          hasError = true;
+        }
+      } else {
+        span.textContent = typed[i] || '';
+        cls += ' extra';
+        hasError = true;
+      }
+
+      span.className = cls;
+      wordEl.appendChild(span);
+    }
+
+    if (this.submitted[index] && typed.length < original.length) hasError = true;
+
+    let wordClass = 'word';
+    if (index === this.currentWordIdx) wordClass += ' active';
+    if (hasError) wordClass += ' error-word';
+    wordEl.className = wordClass;
+  }
+
   appendMoreWords() {
+    if (!window.WordGenerator) return;
     const settings = window.Settings ? window.Settings.get() : {};
     const more = window.WordGenerator.generate({
       mode: 'words',
@@ -263,634 +384,723 @@ class TypingEngine {
       difficulty: settings.difficulty
     });
 
+    if (!Array.isArray(more) || more.length === 0 || !this.wordsWrapper) return;
+
     const frag = document.createDocumentFragment();
     more.forEach((wordText) => {
       const wordIdx = this.words.length;
       this.words.push(wordText);
-
-      const wordEl = document.createElement('div');
-      wordEl.className = 'word';
-      wordEl.dataset.wordIndex = wordIdx;
-
-      for (let i = 0; i < wordText.length; i++) {
-        const letterEl = document.createElement('span');
-        letterEl.className = 'letter';
-        letterEl.textContent = wordText[i];
-        letterEl.dataset.letterIndex = i;
-        wordEl.appendChild(letterEl);
-      }
-
-      frag.appendChild(wordEl);
-      this.wordEntries.push({ typed: '', original: wordText, isCorrect: false });
+      this.typedWords.push('');
+      this.submitted.push(false);
+      this.wordMissed.push(0);
+      this.spaceCorrected.push(false);
+      frag.appendChild(this.buildWordElement(wordIdx));
     });
-
-    if (this.caret && this.caret.parentNode === this.wordsWrapper) {
-      this.wordsWrapper.insertBefore(frag, this.caret);
-    } else {
-      this.wordsWrapper.appendChild(frag);
-    }
+    this.wordsWrapper.appendChild(frag);
   }
 
+  /* ============================================================
+     KEYBOARD INPUT
+     ============================================================ */
   handleKeyDown(e) {
-    // Check Caps Lock
+    if (!e || typeof e.key !== 'string') return;
+
     if (this.capsLockWarning && typeof e.getModifierState === 'function') {
-      this.capsLockWarning.hidden = !e.getModifierState('CapsLock');
+      try {
+        this.capsLockWarning.hidden = !e.getModifierState('CapsLock');
+      } catch (err) { /* ignore */ }
     }
 
-    // If any modal is open, do not intercept keys for the typing test
-    const openModal = document.querySelector('.modal-backdrop.open');
-    if (openModal) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        openModal.classList.remove('open');
-        this.focusInput();
-      }
+    // Only capture typing keys while the test view is the active screen
+    const testView = document.getElementById('view-test');
+    if (testView && testView.hidden) return;
+
+    // Modals own the keyboard while open
+    if (this.isModalOpen()) return;
+
+    // Ignore typing in other form controls
+    const target = e.target;
+    if (target && target !== this.hiddenInput &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+         target.tagName === 'SELECT' || target.isContentEditable)) {
       return;
     }
 
-    // If focus is in any input or textarea other than our hiddenInput, do not intercept
-    if (e.target && e.target !== this.hiddenInput && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) {
-      return;
-    }
-
-    // Dismiss unfocused overlay immediately on keypress
-    const unfocused = document.getElementById('unfocusedOverlay');
-    if (unfocused && !unfocused.hidden) {
-      unfocused.hidden = true;
-      this.focusInput();
-    }
-
-    // Command palette shortcut Ctrl+Shift+P
-    if (e.ctrlKey && e.shiftKey && (e.key === 'P' || e.key === 'p')) {
-      e.preventDefault();
-      window.openCommandPalette && window.openCommandPalette();
-      return;
-    }
-
-    // Ignore other modifier combinations
-    if (e.ctrlKey || e.metaKey || e.altKey) {
-      return;
-    }
-
-    // Tab key handling (Quick restart shortcut Tab + Enter or Tab)
+    // Tab + Enter restarts
     if (e.key === 'Tab') {
-      e.preventDefault();
+      if (e.preventDefault) e.preventDefault();
       this.tabPressed = true;
+      if (this.tabTimeout) clearTimeout(this.tabTimeout);
+      this.tabTimeout = setTimeout(() => { this.tabPressed = false; }, 600);
       return;
     }
 
     if (e.key === 'Enter') {
       if (this.tabPressed) {
-        e.preventDefault();
+        if (e.preventDefault) e.preventDefault();
         this.tabPressed = false;
-        window.restartTest && window.restartTest();
+        if (window.restartTest) window.restartTest();
         return;
       }
       if (this.isFinished) {
-        e.preventDefault();
-        window.restartTest && window.restartTest();
+        if (e.preventDefault) e.preventDefault();
+        if (window.restartTest) window.restartTest();
         return;
       }
-    }
-
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      window.restartTest && window.restartTest();
       return;
     }
 
-    if (this.isFinished) return;
+    // Escape is handled globally by app.js (command line)
+    if (e.key === 'Escape') return;
 
-    // Start timers on first keypress
-    if (!this.isActive) {
-      const isStartKey = e.key.length === 1 || e.key === ' ' || e.key === 'Backspace';
-      if (isStartKey) {
-        this.startTimers();
-      }
+    // Ctrl/Cmd/Alt + Backspace deletes a whole word
+    if (e.key === 'Backspace' && (e.ctrlKey || e.metaKey || e.altKey)) {
+      if (e.preventDefault) e.preventDefault();
+      if (this.isFinished) return;
+      this.suppressInputUntil = Date.now() + 80;
+      this.handleCtrlBackspace();
+      return;
     }
 
-    const settings = window.Settings ? window.Settings.get() : {};
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-    // 1. Backspace Key
+    if (this.isFinished) return;
+
     if (e.key === 'Backspace') {
-      e.preventDefault();
+      if (e.preventDefault) e.preventDefault();
+      this.suppressInputUntil = Date.now() + 80;
+      const settings = window.Settings ? window.Settings.get() : {};
       if (settings.confidenceMode) return;
       this.handleBackspace();
       return;
     }
 
-    // 2. Space Key
     if (e.key === ' ') {
-      e.preventDefault();
+      if (e.preventDefault) e.preventDefault();
+      this.suppressInputUntil = Date.now() + 80;
+      if (this.currentLetterIdx === 0 && this.currentWordIdx === 0 && !this.isActive) return;
+      if (!this.isActive) this.startTimers();
       this.handleSpace();
       return;
     }
 
-    // 3. Regular Character Keys (printable ASCII and UTF-8 characters)
     if (e.key.length === 1) {
-      e.preventDefault();
+      if (e.preventDefault) e.preventDefault();
+      this.suppressInputUntil = Date.now() + 80;
+      if (!this.isActive && !this.isFinished) this.startTimers();
       this.processCharInput(e.key);
     }
   }
 
   handleKeyUp(e) {
-    if (e.key === 'Tab') {
-      setTimeout(() => { this.tabPressed = false; }, 400);
+    if (e && e.key === 'Tab' && this.tabTimeout) {
+      this.tabTimeout = setTimeout(() => { this.tabPressed = false; }, 400);
+    }
+    if (this.capsLockWarning && e && typeof e.getModifierState === 'function') {
+      try {
+        this.capsLockWarning.hidden = !e.getModifierState('CapsLock');
+      } catch (err) { /* ignore */ }
     }
   }
 
   handleInput(e) {
-    if (this.isFinished) return;
+    if (!this.hiddenInput) return;
 
-    const unfocused = document.getElementById('unfocusedOverlay');
-    if (unfocused && !unfocused.hidden) {
-      unfocused.hidden = true;
+    if (Date.now() < this.suppressInputUntil) {
+      this.hiddenInput.value = '';
+      return;
     }
-
-    if (!this.isActive) {
-      this.startTimers();
+    const testView = document.getElementById('view-test');
+    if (testView && testView.hidden) {
+      this.hiddenInput.value = '';
+      return;
     }
-
-    // Handle soft keyboard backspace (e.g. on Android)
-    if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
-      const settings = window.Settings ? window.Settings.get() : {};
-      if (!settings.confidenceMode) {
-        this.handleBackspace();
-      }
-      if (this.hiddenInput) this.hiddenInput.value = '';
+    if (this.isFinished || this.isModalOpen()) {
+      this.hiddenInput.value = '';
       return;
     }
 
-    // Process typed string
-    const data = e.data || (this.hiddenInput ? this.hiddenInput.value : '');
-    if (data) {
-      for (let i = 0; i < data.length; i++) {
-        const char = data[i];
-        if (char === ' ') {
-          this.handleSpace();
-        } else {
-          this.processCharInput(char);
-        }
-      }
+    const inputType = (e && e.inputType) || '';
+    if (inputType === 'deleteWordBackward') {
+      const settings = window.Settings ? window.Settings.get() : {};
+      if (!settings.confidenceMode) this.handleCtrlBackspace();
+      this.hiddenInput.value = '';
+      return;
+    }
+    if (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') {
+      const settings = window.Settings ? window.Settings.get() : {};
+      if (!settings.confidenceMode) this.handleBackspace();
+      this.hiddenInput.value = '';
+      return;
     }
 
-    if (this.hiddenInput) this.hiddenInput.value = '';
+    const data = (e && e.data) || this.hiddenInput.value;
+    this.hiddenInput.value = '';
+    if (!data) return;
+
+    this.hideOverlay();
+    if (!this.isActive) {
+      if (data.replace(/\s/g, '').length > 0) this.startTimers();
+      else if (this.currentLetterIdx === 0 && this.currentWordIdx === 0) return;
+    }
+
+    for (let i = 0; i < data.length; i++) {
+      if (this.isFinished) break;
+      const ch = data[i];
+      if (ch === ' ') this.handleSpace();
+      else this.processCharInput(ch);
+    }
   }
 
+  /* ============================================================
+     TYPING LOGIC
+     ============================================================ */
   startTimers() {
+    if (this.isActive || this.isFinished) return;
     this.isActive = true;
     this.startTime = Date.now();
+    this.lastRecordedSecond = 0;
 
-    // Enable focus mode if enabled in settings
     const settings = window.Settings ? window.Settings.get() : {};
-    if (settings.focusMode) {
+    if (settings.focusMode && document.body) {
       document.body.classList.add('focus-mode');
     }
 
-    // Timer Interval (1 second ticks)
-    this.timerInterval = setInterval(() => {
-      this.elapsedSeconds++;
+    this.timerInterval = setInterval(() => this.tick(), 100);
+  }
 
-      // Record second snapshot for WPM chart
-      const currentNetWpm = this.calculateNetWpm();
-      const currentRawWpm = this.calculateRawWpm();
+  tick() {
+    if (!this.isActive || this.isFinished || !this.startTime) return;
+
+    const elapsed = Math.max((Date.now() - this.startTime) / 1000, 0);
+    this.elapsedSeconds = elapsed;
+    const whole = Math.floor(elapsed);
+
+    if (whole > this.lastRecordedSecond) {
+      this.lastRecordedSecond = whole;
       this.wpmHistory.push({
-        second: this.elapsedSeconds,
-        wpm: currentNetWpm,
-        rawWpm: currentRawWpm,
+        second: whole,
+        wpm: this.calculateNetWpm(),
+        rawWpm: this.calculateRawWpm(),
         errors: this.secondErrors
       });
       this.secondErrors = 0;
-      this.secondKeyStrokes = 0;
+    }
 
-      if (this.mode === 'time') {
-        this.timeRemaining--;
-        if (this.timeRemaining <= 0) {
-          this.timeRemaining = 0;
-          this.updateHud();
-          this.finish();
-          return;
-        }
+    if (this.mode === 'time') {
+      this.timeRemaining = Math.max(0, this.timeLimit - elapsed);
+      if (this.timeRemaining <= 0.0001) {
+        this.timeRemaining = 0;
+        this.updateHud();
+        this.finish();
+        return;
       }
-      this.updateHud();
-    }, 1000);
+    }
 
-    // Live Stats Interval (100ms smooth updates)
-    this.liveStatsInterval = setInterval(() => {
-      this.updateLiveStats();
-    }, 100);
+    this.updateHud();
+    this.updateLiveStats();
   }
 
   processCharInput(char) {
-    const currentWordEl = this.wordsWrapper ? this.wordsWrapper.children[this.currentWordIdx] : null;
-    if (!currentWordEl) return;
+    if (this.isFinished) return;
+    if (this.currentWordIdx >= this.words.length) return;
 
-    const originalWord = this.words[this.currentWordIdx];
+    const original = this.words[this.currentWordIdx];
+    const index = this.typedWords[this.currentWordIdx].length;
     const settings = window.Settings ? window.Settings.get() : {};
 
-    // Stop on error setting
     if (settings.stopOnError === 'letter') {
-      const targetLetter = originalWord[this.currentLetterIdx];
-      if (targetLetter && char !== targetLetter) {
+      const expected = original[index];
+      if (!expected || char !== expected) {
         this.playSound('error');
         return;
       }
     }
 
     this.totalKeyStrokes++;
-    this.secondKeyStrokes++;
 
-    const letterCount = originalWord.length;
-
-    if (this.currentLetterIdx < letterCount) {
-      // Normal within-word letter typing
-      const expectedChar = originalWord[this.currentLetterIdx];
-      const letterEl = currentWordEl.children[this.currentLetterIdx];
-
-      if (char === expectedChar) {
-        letterEl.className = 'letter correct';
+    if (index < original.length) {
+      if (char === original[index]) {
         this.correctChars++;
         this.playSound('click');
       } else {
-        letterEl.className = 'letter incorrect';
         this.totalErrors++;
         this.secondErrors++;
         this.playSound('error');
-        window.Statistics && window.Statistics.recordMistype(expectedChar);
+        if (window.Statistics && window.Statistics.recordMistype) {
+          window.Statistics.recordMistype(original[index]);
+        }
       }
-      this.currentLetterIdx++;
     } else {
-      // Extra characters beyond word length
-      if (currentWordEl.children.length < letterCount + 10) {
-        const extraEl = document.createElement('span');
-        extraEl.className = 'letter extra';
-        extraEl.textContent = char;
-        currentWordEl.appendChild(extraEl);
-        this.extraChars++;
-        this.secondErrors++;
-        this.playSound('error');
-      }
-      this.currentLetterIdx++;
+      this.extraChars++;
+      this.secondErrors++;
+      this.playSound('error');
     }
 
-    // Update active word entry
-    if (this.wordEntries[this.currentWordIdx]) {
-      this.wordEntries[this.currentWordIdx].typed += char;
-    }
+    this.typedWords[this.currentWordIdx] += char;
+    this.currentLetterIdx = this.typedWords[this.currentWordIdx].length;
 
-    this.updateWordErrorState(currentWordEl, originalWord);
+    this.renderWord(this.currentWordIdx);
     this.updateCaretPosition();
-    this.scrollWordIntoView(currentWordEl);
+    const wordEl = this.getWordEl(this.currentWordIdx);
+    if (wordEl) this.scrollWordIntoView(wordEl);
+
+    if (this.mode === 'time' && this.currentWordIdx >= this.words.length - 12) {
+      this.appendMoreWords();
+    }
+
+    this.updateHud();
     this.updateLiveStats();
 
-    // Auto-complete in word, quote, custom, or practice mode when the final character of the final word is reached
-    if ((this.mode === 'words' || this.mode === 'quote' || this.mode === 'custom' || this.mode === 'practice') &&
+    // Non-timed modes end as soon as the final word's last letter is typed
+    if (this.mode !== 'time' &&
         this.currentWordIdx === this.words.length - 1 &&
-        this.currentLetterIdx >= originalWord.length) {
+        this.currentLetterIdx >= original.length) {
       this.finish();
     }
   }
 
-  handleBackspace() {
-    const currentWordEl = this.wordsWrapper ? this.wordsWrapper.children[this.currentWordIdx] : null;
-    if (!currentWordEl) return;
-
-    const originalWord = this.words[this.currentWordIdx];
-
-    if (this.currentLetterIdx > 0) {
-      this.currentLetterIdx--;
-      const letterCount = originalWord.length;
-
-      if (this.currentLetterIdx >= letterCount) {
-        // Remove extra letter element
-        const lastExtra = currentWordEl.lastElementChild;
-        if (lastExtra && lastExtra.classList.contains('extra')) {
-          currentWordEl.removeChild(lastExtra);
-          if (this.extraChars > 0) this.extraChars--;
-        }
-      } else {
-        // Reset normal letter
-        const letterEl = currentWordEl.children[this.currentLetterIdx];
-        if (letterEl) {
-          if (letterEl.classList.contains('correct') && this.correctChars > 0) {
-            this.correctChars--;
-          }
-          letterEl.className = 'letter';
-        }
-      }
-
-      if (this.wordEntries[this.currentWordIdx]) {
-        this.wordEntries[this.currentWordIdx].typed = this.wordEntries[this.currentWordIdx].typed.slice(0, -1);
-      }
-      this.updateWordErrorState(currentWordEl, originalWord);
-      this.updateCaretPosition();
-      this.updateLiveStats();
-    } else {
-      // At beginning of word: check if user can backspace to previous word
-      const settings = window.Settings ? window.Settings.get() : {};
-      if (this.currentWordIdx > 0) {
-        const prevWordEl = this.wordsWrapper.children[this.currentWordIdx - 1];
-        if (prevWordEl && (prevWordEl.classList.contains('error-word') || settings.freedomMode)) {
-          currentWordEl.classList.remove('active');
-          this.currentWordIdx--;
-          const prevWord = this.wordsWrapper.children[this.currentWordIdx];
-          prevWord.classList.add('active');
-          this.currentLetterIdx = prevWord.children.length;
-          this.updateCaretPosition();
-          this.scrollWordIntoView(prevWord);
-          this.updateLiveStats();
-        }
-      }
-    }
-  }
-
   handleSpace() {
-    const currentWordEl = this.wordsWrapper ? this.wordsWrapper.children[this.currentWordIdx] : null;
-    if (!currentWordEl) return;
+    if (this.isFinished) return;
+    const wordEl = this.getWordEl(this.currentWordIdx);
+    if (!wordEl) return;
 
-    // Prevent advancing on empty space if nothing has been typed in current word
+    // Ignore leading or empty spaces
     if (this.currentLetterIdx === 0) return;
 
-    const originalWord = this.words[this.currentWordIdx];
-    const letterCount = originalWord.length;
+    const original = this.words[this.currentWordIdx];
+    const typed = this.typedWords[this.currentWordIdx];
+    const settings = window.Settings ? window.Settings.get() : {};
 
-    // Check for missed un-typed characters in the word
-    if (this.currentLetterIdx < letterCount) {
-      for (let i = this.currentLetterIdx; i < letterCount; i++) {
-        const letterEl = currentWordEl.children[i];
-        letterEl.classList.add('incorrect');
-        this.missedChars++;
+    if (settings.stopOnError === 'word' && typed !== original) {
+      this.playSound('error');
+      return;
+    }
+
+    const hasError = typed !== original;
+    const missing = Math.max(0, original.length - typed.length);
+
+    if (hasError) {
+      if (missing > 0) {
+        this.wordMissed[this.currentWordIdx] = missing;
+        this.missedChars += missing;
       }
-    }
-
-    this.updateWordErrorState(currentWordEl, originalWord);
-    const hasError = currentWordEl.classList.contains('error-word');
-
-    // Record correctness in wordEntries
-    if (this.wordEntries[this.currentWordIdx]) {
-      this.wordEntries[this.currentWordIdx].isCorrect = !hasError;
-    }
-
-    // Keystroke accounting for space
-    this.totalKeyStrokes++;
-    if (!hasError) {
+      this.playSound('error');
+    } else {
+      this.spaceCorrected[this.currentWordIdx] = true;
       this.correctChars++;
       this.playSound('click');
-    } else {
-      this.playSound('error');
     }
 
-    // Advance to next word
-    currentWordEl.classList.remove('active');
+    this.totalKeyStrokes++;
+    this.submitted[this.currentWordIdx] = true;
+
+    const finishedIdx = this.currentWordIdx;
     this.currentWordIdx++;
     this.currentLetterIdx = 0;
 
-    // In time mode, if running low on remaining words, dynamically append more
-    if (this.mode === 'time' && this.currentWordIdx >= this.words.length - 10) {
-      this.appendMoreWords();
-    }
+    this.renderWord(finishedIdx);
 
-    // Check if test reached end of word list (non-time modes)
     if (this.currentWordIdx >= this.words.length) {
       this.finish();
       return;
     }
 
-    const nextWordEl = this.wordsWrapper.children[this.currentWordIdx];
-    if (nextWordEl && nextWordEl.classList.contains('word')) {
-      nextWordEl.classList.add('active');
-      this.updateCaretPosition();
-      this.scrollWordIntoView(nextWordEl);
+    if (this.mode === 'time' && this.currentWordIdx >= this.words.length - 12) {
+      this.appendMoreWords();
     }
+
+    this.renderWord(this.currentWordIdx);
+    const nextWordEl = this.getWordEl(this.currentWordIdx);
+    if (nextWordEl) this.scrollWordIntoView(nextWordEl);
+    this.updateCaretPosition();
     this.updateHud();
     this.updateLiveStats();
   }
 
-  updateWordErrorState(wordEl, originalWord) {
-    let hasError = false;
-    for (let i = 0; i < wordEl.children.length; i++) {
-      const child = wordEl.children[i];
-      if (child.classList.contains('incorrect') || child.classList.contains('extra')) {
-        hasError = true;
+  handleBackspace() {
+    if (this.isFinished) return;
+
+    if (this.currentLetterIdx > 0) {
+      this.removeLastChar();
+      this.renderWord(this.currentWordIdx);
+      const wordEl = this.getWordEl(this.currentWordIdx);
+      if (wordEl) this.scrollWordIntoView(wordEl);
+      this.updateCaretPosition();
+      this.updateLiveStats();
+      return;
+    }
+
+    // At the start of a word: optionally move back to the previous word
+    if (this.canBackspaceToPrevious()) {
+      const oldIdx = this.currentWordIdx;
+      const prevIdx = oldIdx - 1;
+      this.unsubmitWord(prevIdx);
+      this.currentWordIdx = prevIdx;
+      this.currentLetterIdx = this.typedWords[prevIdx].length;
+      this.renderWord(oldIdx);
+      this.renderWord(prevIdx);
+      const prevEl = this.getWordEl(prevIdx);
+      if (prevEl) this.scrollWordIntoView(prevEl);
+      this.updateCaretPosition();
+      this.updateHud();
+      this.updateLiveStats();
+    }
+  }
+
+  removeLastChar() {
+    const idx = this.currentWordIdx;
+    const typed = this.typedWords[idx] || '';
+    if (typed.length === 0) return;
+
+    const pos = typed.length - 1;
+    const original = this.words[idx] || '';
+    const removed = typed[pos];
+
+    if (pos < original.length) {
+      if (removed === original[pos]) {
+        this.correctChars = Math.max(0, this.correctChars - 1);
+      }
+    } else {
+      this.extraChars = Math.max(0, this.extraChars - 1);
+    }
+
+    this.typedWords[idx] = typed.slice(0, -1);
+    this.currentLetterIdx = this.typedWords[idx].length;
+  }
+
+  handleCtrlBackspace() {
+    if (this.isFinished) return;
+    const settings = window.Settings ? window.Settings.get() : {};
+    if (settings.confidenceMode) return;
+
+    const clearCurrentWord = () => {
+      const idx = this.currentWordIdx;
+      const typed = this.typedWords[idx] || '';
+      const original = this.words[idx] || '';
+
+      for (let i = 0; i < typed.length; i++) {
+        if (i < original.length) {
+          if (typed[i] === original[i]) {
+            this.correctChars = Math.max(0, this.correctChars - 1);
+          }
+        } else {
+          this.extraChars = Math.max(0, this.extraChars - 1);
+        }
+      }
+
+      this.typedWords[idx] = '';
+      this.currentLetterIdx = 0;
+      this.renderWord(idx);
+    };
+
+    if (this.currentLetterIdx > 0) {
+      clearCurrentWord();
+      this.updateCaretPosition();
+      this.updateLiveStats();
+      return;
+    }
+
+    if (this.canBackspaceToPrevious()) {
+      const oldIdx = this.currentWordIdx;
+      const prevIdx = oldIdx - 1;
+      this.unsubmitWord(prevIdx);
+      this.currentWordIdx = prevIdx;
+      this.currentLetterIdx = this.typedWords[prevIdx].length;
+      this.renderWord(oldIdx);
+      clearCurrentWord();
+      const prevEl = this.getWordEl(prevIdx);
+      if (prevEl) this.scrollWordIntoView(prevEl);
+      this.updateCaretPosition();
+      this.updateHud();
+      this.updateLiveStats();
+    }
+  }
+
+  canBackspaceToPrevious() {
+    if (this.currentWordIdx <= 0) return false;
+    const settings = window.Settings ? window.Settings.get() : {};
+    if (settings.freedomMode) return true;
+    const prevIdx = this.currentWordIdx - 1;
+    return this.submitted[prevIdx] && this.typedWords[prevIdx] !== this.words[prevIdx];
+  }
+
+  unsubmitWord(index) {
+    if (!this.submitted[index]) return;
+    this.submitted[index] = false;
+
+    if (this.wordMissed[index]) {
+      this.missedChars = Math.max(0, this.missedChars - this.wordMissed[index]);
+      this.wordMissed[index] = 0;
+    }
+    if (this.spaceCorrected[index]) {
+      this.correctChars = Math.max(0, this.correctChars - 1);
+      this.spaceCorrected[index] = false;
+    }
+  }
+
+  /* ============================================================
+     CARET & SCROLL
+     ============================================================ */
+  getLineMetrics() {
+    if (!this.wordsWrapper) return { lineStep: 38, lineHeight: 38 };
+    const first = this.getWordEl(0);
+    if (!first) return { lineStep: 38, lineHeight: 38 };
+
+    let lineStep = 0;
+    const firstTop = first.offsetTop;
+    for (let i = 1; i < this.words.length; i++) {
+      const el = this.getWordEl(i);
+      if (!el) continue;
+      const diff = el.offsetTop - firstTop;
+      if (diff > 4) {
+        lineStep = diff;
         break;
       }
     }
-    wordEl.classList.toggle('error-word', hasError);
+
+    if (!lineStep) {
+      try {
+        const cs = window.getComputedStyle && window.getComputedStyle(this.wordsWrapper);
+        const lh = cs ? parseFloat(cs.lineHeight) : NaN;
+        if (!isNaN(lh) && lh > 0) lineStep = lh;
+      } catch (e) { /* ignore */ }
+    }
+    if (!lineStep) lineStep = 38;
+
+    return { lineStep, lineHeight: lineStep, firstTop };
   }
 
   updateCaretPosition() {
     if (!this.caret || !this.wordsWrapper) return;
+    const wordEl = this.getWordEl(this.currentWordIdx);
+    if (!wordEl) return;
 
-    const currentWordEl = this.wordsWrapper.children[this.currentWordIdx];
-    if (!currentWordEl) return;
+    const typed = this.typedWords[this.currentWordIdx] || '';
+    const children = wordEl.children;
+    if (!children || children.length === 0) return;
 
-    let targetLeft = 0;
-    let targetTop = 0;
-    let targetHeight = 28;
+    let x = wordEl.offsetLeft;
+    let y = wordEl.offsetTop;
+    let h = wordEl.offsetHeight || 0;
 
-    if (this.currentLetterIdx < currentWordEl.children.length) {
-      const letterEl = currentWordEl.children[this.currentLetterIdx];
-      targetLeft = letterEl.offsetLeft;
-      targetTop = letterEl.offsetTop;
-      targetHeight = letterEl.offsetHeight;
+    if (typed.length < children.length) {
+      const letter = children[typed.length];
+      x = wordEl.offsetLeft + letter.offsetLeft;
+      y = wordEl.offsetTop + letter.offsetTop;
+      h = letter.offsetHeight || h;
     } else {
-      // At the end of the word
-      const lastLetter = currentWordEl.children[currentWordEl.children.length - 1];
-      if (lastLetter) {
-        targetLeft = lastLetter.offsetLeft + lastLetter.offsetWidth;
-        targetTop = lastLetter.offsetTop;
-        targetHeight = lastLetter.offsetHeight;
-      } else {
-        targetLeft = currentWordEl.offsetLeft;
-        targetTop = currentWordEl.offsetTop;
-        targetHeight = currentWordEl.offsetHeight;
-      }
+      const last = children[children.length - 1];
+      x = wordEl.offsetLeft + last.offsetLeft + last.offsetWidth;
+      y = wordEl.offsetTop + last.offsetTop;
+      h = last.offsetHeight || h;
     }
 
-    if (!targetHeight || targetHeight <= 0) targetHeight = 28;
+    if (!h || h <= 0) {
+      const metrics = this.getLineMetrics();
+      h = metrics.lineHeight || 32;
+    }
 
-    this.caret.style.left = `${Math.round(targetLeft)}px`;
-    this.caret.style.top = `${Math.round(targetTop + targetHeight * 0.12)}px`;
-    this.caret.style.height = `${Math.round(targetHeight * 0.78)}px`;
+    const top = y - this.scrollOffset;
+    this.caret.style.left = `${Math.round(x)}px`;
+    this.caret.style.top = `${Math.round(top + h * 0.1)}px`;
+    this.caret.style.height = `${Math.round(h * 0.8)}px`;
 
-    // Add typing class to pause blinking while typing
     this.caret.classList.add('typing');
-    clearTimeout(this.caretTypingTimeout);
+    if (this.caretTypingTimeout) clearTimeout(this.caretTypingTimeout);
     this.caretTypingTimeout = setTimeout(() => {
-      this.caret.classList.remove('typing');
-    }, 450);
+      if (this.caret) this.caret.classList.remove('typing');
+    }, 350);
   }
 
   scrollWordIntoView(wordEl) {
     if (!wordEl || !this.wordsWrapper) return;
-
-    const firstWord = this.wordsWrapper.firstElementChild;
+    const firstWord = this.getWordEl(0);
     if (!firstWord) return;
 
-    const currentWordTop = wordEl.offsetTop;
-    const firstWordTop = firstWord.offsetTop;
-    const currentLineOffset = currentWordTop - firstWordTop;
+    const { lineStep } = this.getLineMetrics();
+    const firstTop = firstWord.offsetTop;
+    const lineIndex = Math.round((wordEl.offsetTop - firstTop) / lineStep);
 
-    // Detect actual line step between wrapped lines directly from DOM
-    let lineStep = 0;
-    const totalWords = this.wordsWrapper.children.length;
-    for (let i = 0; i < totalWords; i++) {
-      const el = this.wordsWrapper.children[i];
-      if (el.classList && el.classList.contains('word')) {
-        const diff = el.offsetTop - firstWordTop;
-        if (diff > 4) {
-          lineStep = diff;
-          break;
-        }
-      }
-    }
+    let offset = 0;
+    if (lineIndex > 1) offset = (lineIndex - 1) * lineStep;
 
-    if (!lineStep || lineStep <= 0) {
-      lineStep = wordEl.offsetHeight || 38;
-    }
+    this.scrollOffset = offset;
+    this.wordsWrapper.style.transform = offset > 0
+      ? `translateY(-${Math.round(offset)}px)`
+      : 'translateY(0px)';
+  }
 
-    // Line index (0 = line 1, 1 = line 2, 2 = line 3, etc.)
-    const lineIndex = Math.round(currentLineOffset / lineStep);
-
-    // Keep active line in the middle (line index 1) once user advances beyond line 1
-    if (lineIndex > 1) {
-      const scrollOffset = (lineIndex - 1) * lineStep;
-      this.wordsWrapper.style.transform = `translateY(-${Math.round(scrollOffset)}px)`;
-    } else {
-      this.wordsWrapper.style.transform = 'translateY(0px)';
-    }
+  /* ============================================================
+     METRICS
+     ============================================================ */
+  getElapsedSeconds() {
+    if (!this.startTime) return 0;
+    return Math.max((Date.now() - this.startTime) / 1000, 0);
   }
 
   calculateNetWpm() {
-    const elapsedMinutes = Math.max((Date.now() - (this.startTime || Date.now())) / 60000, 0.008);
-    const wpm = (this.correctChars / 5) / elapsedMinutes;
-    return Math.max(Math.round(wpm), 0);
+    const elapsed = Math.max(this.getElapsedSeconds(), 1);
+    return Math.max(Math.round((this.correctChars / 5) / (elapsed / 60)), 0);
   }
 
   calculateRawWpm() {
-    const elapsedMinutes = Math.max((Date.now() - (this.startTime || Date.now())) / 60000, 0.008);
-    const rawWpm = (this.totalKeyStrokes / 5) / elapsedMinutes;
-    return Math.max(Math.round(rawWpm), 0);
+    const elapsed = Math.max(this.getElapsedSeconds(), 1);
+    return Math.max(Math.round((this.totalKeyStrokes / 5) / (elapsed / 60)), 0);
   }
 
   calculateAccuracy() {
     const total = this.correctChars + this.totalErrors + this.extraChars + this.missedChars;
-    if (total === 0) return 100;
+    if (total <= 0) return 100;
     const acc = (this.correctChars / total) * 100;
     return Math.min(Math.max(Math.round(acc * 10) / 10, 0), 100);
   }
 
   calculateConsistency() {
-    if (this.wpmHistory.length < 3) return 100;
-    const wpms = this.wpmHistory.map(h => h.wpm);
-    const mean = wpms.reduce((a, b) => a + b, 0) / wpms.length;
-    if (mean === 0) return 100;
-
-    const variance = wpms.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / wpms.length;
+    if (this.wpmHistory.length < 2) return 100;
+    const values = this.wpmHistory.map(point => Number(point.wpm) || 0);
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    if (mean <= 0) return 100;
+    const variance = values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length;
     const stdDev = Math.sqrt(variance);
-    const cv = (stdDev / mean) * 100; // Coefficient of variation
-    const consistency = Math.max(Math.round(100 - cv), 0);
-    return Math.min(consistency, 100);
+    const consistency = Math.round(100 - (stdDev / mean) * 100);
+    return Math.min(Math.max(consistency, 0), 100);
   }
 
   updateHud() {
     if (!this.timerEl) return;
-
     if (this.mode === 'time') {
-      this.timerEl.textContent = this.timeRemaining;
-    } else if (this.mode === 'words') {
-      this.timerEl.textContent = `${this.currentWordIdx}/${this.words.length}`;
+      this.timerEl.textContent = String(Math.max(0, Math.ceil(this.timeRemaining)));
     } else {
-      this.timerEl.textContent = `${this.currentWordIdx}/${this.words.length}`;
+      const completed = Math.min(this.currentWordIdx, this.words.length);
+      this.timerEl.textContent = `${completed}/${this.words.length}`;
     }
   }
 
   updateLiveStats() {
-    if (!this.isActive) return;
     const settings = window.Settings ? window.Settings.get() : {};
-
-    if (this.liveWpmEl && settings.showLiveWpm) {
-      this.liveWpmEl.textContent = this.calculateNetWpm();
+    if (this.liveWpmEl) {
+      if (settings.showLiveWpm === false) {
+        this.liveWpmEl.textContent = '0';
+      } else if (this.isActive) {
+        this.liveWpmEl.textContent = String(this.calculateNetWpm());
+      }
     }
-    if (this.liveAccEl && settings.showLiveAcc) {
-      this.liveAccEl.textContent = `${Math.round(this.calculateAccuracy())}%`;
+    if (this.liveAccEl) {
+      if (settings.showLiveAcc === false) {
+        this.liveAccEl.textContent = '100%';
+      } else if (this.isActive || this.isFinished) {
+        this.liveAccEl.textContent = `${Math.round(this.calculateAccuracy())}%`;
+      }
     }
   }
 
+  /* ============================================================
+     FINISH
+     ============================================================ */
   finish() {
     if (this.isFinished) return;
     this.isFinished = true;
     this.isActive = false;
+    this.clearTimers();
+    if (document.body) document.body.classList.remove('focus-mode');
 
-    clearInterval(this.timerInterval);
-    clearInterval(this.liveStatsInterval);
+    const elapsed = this.getElapsedSeconds();
+    const reportTime = this.mode === 'time'
+      ? this.timeLimit
+      : Math.max(Math.round(elapsed), 1);
+    const durationSeconds = this.mode === 'time'
+      ? this.timeLimit
+      : Math.max(elapsed, 1);
 
-    document.body.classList.remove('focus-mode');
-
-    // Final calculations
-    let totalTime;
-    if (this.mode === 'time') {
-      totalTime = this.timeLimit;
-    } else {
-      totalTime = Math.max(Math.round((Date.now() - (this.startTime || Date.now())) / 1000), 1);
-    }
-
-    const durationMinutes = Math.max(totalTime / 60, 0.016);
+    const durationMinutes = Math.max(durationSeconds / 60, 1 / 60);
     const netWpm = Math.max(Math.round((this.correctChars / 5) / durationMinutes), 0);
     const rawWpm = Math.max(Math.round((this.totalKeyStrokes / 5) / durationMinutes), 0);
     const accuracy = this.calculateAccuracy();
     const consistency = this.calculateConsistency();
 
-    // Ensure at least 2 points in wpmHistory so canvas chart always draws
+    // Make sure the WPM chart always has at least two points
+    const finalPoint = {
+      second: reportTime,
+      wpm: netWpm,
+      rawWpm,
+      errors: this.secondErrors
+    };
     if (this.wpmHistory.length === 0) {
-      this.wpmHistory.push({ second: 1, wpm: netWpm, rawWpm: rawWpm, errors: this.totalErrors });
-      this.wpmHistory.push({ second: totalTime, wpm: netWpm, rawWpm: rawWpm, errors: 0 });
+      this.wpmHistory.push({ second: 1, wpm: netWpm, rawWpm, errors: this.totalErrors });
+      this.wpmHistory.push(finalPoint);
     } else if (this.wpmHistory.length === 1) {
-      this.wpmHistory.push({ second: totalTime, wpm: netWpm, rawWpm: rawWpm, errors: 0 });
-    } else if (this.wpmHistory[this.wpmHistory.length - 1].second !== totalTime) {
-      this.wpmHistory.push({
-        second: totalTime,
-        wpm: netWpm,
-        rawWpm: rawWpm,
-        errors: this.secondErrors
-      });
+      this.wpmHistory.push(finalPoint);
+    } else {
+      const last = this.wpmHistory[this.wpmHistory.length - 1];
+      if (last.second === reportTime) {
+        last.wpm = netWpm;
+        last.rawWpm = rawWpm;
+      } else if (last.second < reportTime) {
+        this.wpmHistory.push(finalPoint);
+      } else {
+        last.wpm = netWpm;
+        last.rawWpm = rawWpm;
+      }
     }
 
-    // Update state of current/final active word
-    const currentWordEl = this.wordsWrapper ? this.wordsWrapper.children[this.currentWordIdx] : null;
-    if (currentWordEl && this.wordEntries[this.currentWordIdx]) {
-      this.wordEntries[this.currentWordIdx].isCorrect = !currentWordEl.classList.contains('error-word');
-    }
-
-    // Extract error words for practice drill
+    // Collect misspelled words for the practice drill
     const errorWordsSet = new Set();
-    this.wordEntries.forEach(entry => {
-      if (entry.typed && (entry.isCorrect === false || entry.typed !== entry.original)) {
-        const clean = entry.original.replace(/[.,!?;:"]/g, '').toLowerCase().trim();
+    this.words.forEach((original, index) => {
+      const typed = this.typedWords[index] || '';
+      const submitted = this.submitted[index] || false;
+      if ((submitted || index < this.currentWordIdx) && typed !== original && typed.length > 0) {
+        const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
+        if (clean.length > 0) errorWordsSet.add(clean);
+      } else if (index === this.currentWordIdx && this.mode !== 'time' && typed !== original && typed.length > 0) {
+        const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
         if (clean.length > 0) errorWordsSet.add(clean);
       }
     });
-    const errorWords = Array.from(errorWordsSet);
 
-    const testSummary = {
+    const mode = this.mode;
+    let option;
+    let modeLabel;
+    if (mode === 'time') {
+      option = this.timeLimit;
+      modeLabel = `time ${this.timeLimit}`;
+    } else if (mode === 'words') {
+      option = this.wordLimit;
+      modeLabel = `words ${this.wordLimit}`;
+    } else if (mode === 'quote') {
+      option = this.quoteOption;
+      modeLabel = `quote ${this.quoteOption}`;
+    } else if (mode === 'custom') {
+      option = 'custom';
+      modeLabel = 'custom';
+    } else {
+      option = 'practice';
+      modeLabel = 'practice';
+    }
+
+    const summary = {
       wpm: netWpm,
-      rawWpm: rawWpm,
+      rawWpm,
       acc: accuracy,
-      consistency: consistency,
+      consistency,
       correctChars: this.correctChars,
       incorrectChars: this.totalErrors,
       extraChars: this.extraChars,
       missedChars: this.missedChars,
       totalChars: this.totalKeyStrokes,
-      time: totalTime,
-      mode: `${this.mode} ${this.mode === 'time' ? this.timeLimit : this.words.length}`,
+      time: reportTime,
+      mode,
+      option,
+      modeLabel,
+      modeKey: `${mode}:${option}`,
+      quoteAuthor: this.quoteAuthor,
       date: Date.now(),
       wpmHistory: this.wpmHistory,
-      quoteAuthor: this.quoteAuthor,
-      errorWords: errorWords
+      errorWords: Array.from(errorWordsSet)
     };
 
-    this.onComplete(testSummary);
+    this.updateLiveStats();
+    if (typeof this.onComplete === 'function') this.onComplete(summary);
   }
 }
 
