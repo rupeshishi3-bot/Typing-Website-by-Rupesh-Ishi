@@ -7,11 +7,19 @@ const SETTINGS_KEY = 'rupesh_typing_settings_v1';
 
 const DEFAULT_SETTINGS = {
   theme: 'serika-dark',
-  mode: 'time',              // time | words | quote | custom
+  mode: 'time',              // time | words | quote | code | exam | custom
   timeOption: 30,            // 15, 30, 60, 120
   wordOption: 50,            // 10, 25, 50, 100
   quoteOption: 'medium',     // short, medium, long
   practiceOption: 'weak words',
+  codeLanguage: 'javascript', // javascript | python | html | cpp
+  examCategory: 'ssc',       // ssc | banking | court | data-entry
+  examOption: 5,             // 5, 10, 15 minutes
+  examTarget: 35,            // 35 | 40 WPM pass target
+  strictExamLock: true,      // disable backspace in exam mode
+  ghostPacer: 'off',         // off | pb | 40 | 60 | 80 | 100
+  fingerGuide: false,        // on-screen finger zone guide
+  dailyGoalMinutes: 15,      // daily practice goal in minutes
   punctuation: false,
   numbers: false,
   difficulty: 'normal',
@@ -28,7 +36,10 @@ const DEFAULT_SETTINGS = {
   confidenceMode: false,
   freedomMode: false,
   stopOnError: 'off',        // off | letter | word
-  customText: ''
+  customText: '',
+  customChapters: [],        // [{ title, text }] from files/articles
+  customChapterIdx: 0,
+  customSourceName: ''
 };
 
 const THEMES = [
@@ -72,9 +83,42 @@ function loadSettings() {
   if (!['line', 'block', 'underline', 'off'].includes(currentSettings.caretStyle)) {
     currentSettings.caretStyle = 'line';
   }
-  if (!['time', 'words', 'quote', 'custom'].includes(currentSettings.mode)) {
+  if (!['time', 'words', 'quote', 'code', 'exam', 'custom'].includes(currentSettings.mode)) {
     currentSettings.mode = 'time';
   }
+  if (!['javascript', 'python', 'html', 'cpp'].includes(currentSettings.codeLanguage)) {
+    currentSettings.codeLanguage = 'javascript';
+  }
+  if (!['ssc', 'banking', 'court', 'data-entry'].includes(currentSettings.examCategory)) {
+    currentSettings.examCategory = 'ssc';
+  }
+  if (![5, 10, 15].includes(Number(currentSettings.examOption))) {
+    currentSettings.examOption = 5;
+  } else {
+    currentSettings.examOption = Number(currentSettings.examOption);
+  }
+  if (![35, 40].includes(Number(currentSettings.examTarget))) {
+    currentSettings.examTarget = 35;
+  } else {
+    currentSettings.examTarget = Number(currentSettings.examTarget);
+  }
+  if (!['off', 'pb', '40', '60', '80', '100'].includes(String(currentSettings.ghostPacer))) {
+    currentSettings.ghostPacer = 'off';
+  }
+  currentSettings.strictExamLock = currentSettings.strictExamLock !== false;
+  currentSettings.fingerGuide = currentSettings.fingerGuide === true;
+  if (![5, 10, 15, 20, 30].includes(Number(currentSettings.dailyGoalMinutes))) {
+    currentSettings.dailyGoalMinutes = 15;
+  } else {
+    currentSettings.dailyGoalMinutes = Number(currentSettings.dailyGoalMinutes);
+  }
+  if (!Array.isArray(currentSettings.customChapters)) {
+    currentSettings.customChapters = [];
+  }
+  currentSettings.customChapterIdx = Math.max(
+    0,
+    Math.min(Number(currentSettings.customChapterIdx) || 0, Math.max(currentSettings.customChapters.length - 1, 0))
+  );
   return currentSettings;
 }
 

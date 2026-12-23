@@ -10,6 +10,10 @@ function generateWords(options = {}) {
     wordOption = 50,
     quoteOption = 'medium',
     practiceOption = 'weak words',
+    codeLanguage = 'javascript',
+    examCategory = 'ssc',
+    examOption = 5,
+    weaknessUnits = null,
     punctuation = false,
     numbers = false,
     difficulty = 'normal',
@@ -22,6 +26,99 @@ function generateWords(options = {}) {
       return customText.trim().split(/\s+/).filter(Boolean);
     }
     return ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog'];
+  }
+
+  // Developer code mode: real multi-line snippets for JS, Python, HTML/CSS, C++
+  if (mode === 'code') {
+    const languages = (window.CODE_SNIPPETS && typeof window.CODE_SNIPPETS === 'object')
+      ? window.CODE_SNIPPETS
+      : {};
+    const list = languages[codeLanguage] || languages.javascript || [];
+    let snippet = null;
+    if (list.length > 0) {
+      snippet = list[Math.floor(Math.random() * list.length)];
+    }
+    const raw = snippet && typeof snippet.code === 'string'
+      ? snippet.code
+      : 'const answer = 42;\nconsole.log(answer);';
+    const lines = raw.replace(/\r\n/g, '\n').split('\n').filter(line => line.trim().length > 0);
+    return {
+      words: lines,
+      lines,
+      language: codeLanguage,
+      author: ''
+    };
+  }
+
+  // Smart adaptive weakness drill: words rich in the user's weakest keys/bigrams
+  if (mode === 'drill') {
+    let units = Array.isArray(weaknessUnits) ? weaknessUnits.filter(Boolean) : null;
+    if (!units || units.length === 0) {
+      if (window.Statistics && typeof window.Statistics.getWeaknessProfile === 'function') {
+        units = window.Statistics.getWeaknessProfile(3).map(item => item.unit);
+      }
+    }
+    if (!units || units.length === 0) units = ['th', 'er', 'in'];
+    const common = Array.isArray(window.COMMON_WORDS) ? window.COMMON_WORDS : [];
+    const advanced = Array.isArray(window.ADVANCED_WORDS) ? window.ADVANCED_WORDS : [];
+    const source = difficulty === 'expert' ? common.concat(advanced) : common.concat(advanced);
+    const seen = new Set();
+    const dictionary = [];
+    source.forEach(word => {
+      const clean = String(word || '').toLowerCase().trim();
+      if (!/^[a-z]{3,}$/.test(clean) || seen.has(clean)) return;
+      seen.add(clean);
+      dictionary.push(clean);
+    });
+    if (dictionary.length === 0) {
+      return ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog'];
+    }
+
+    const scoreWord = (word) => {
+      let score = 0;
+      units.forEach(unit => {
+        const u = String(unit).toLowerCase();
+        if (!u) return;
+        if (u.length === 1) {
+          const occurrences = word.split(u).length - 1;
+          if (occurrences > 0) score += 1 + (occurrences - 1) * 0.25;
+        } else if (word.includes(u)) {
+          score += 3 + u.length;
+          if (word.startsWith(u)) score += 0.5;
+        }
+      });
+      return score;
+    };
+
+    const scored = dictionary
+      .map(word => ({ word, score: scoreWord(word) }))
+      .filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    const pool = scored.slice(0, 90).map(item => item.word);
+    if (pool.length < 24) {
+      const extra = dictionary
+        .filter(word => !pool.includes(word))
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 24 - pool.length);
+      pool.push(...extra);
+    }
+
+    const count = 30;
+    const result = [];
+    units.slice(0, 3).forEach(unit => {
+      const u = String(unit).toLowerCase();
+      const match = scored.find(item => item.word.includes(u));
+      if (match) result.push(match.word);
+    });
+    while (result.length < count) {
+      result.push(pool[Math.floor(Math.random() * pool.length)]);
+    }
+    for (let j = result.length - 1; j > 0; j--) {
+      const k = Math.floor(Math.random() * (j + 1));
+      [result[j], result[k]] = [result[k], result[j]];
+    }
+    return result.slice(0, count);
   }
 
   // Quote mode
@@ -38,9 +135,20 @@ function generateWords(options = {}) {
     return { words: ['simplicity', 'is', 'the', 'prerequisite', 'for', 'reliability.'], author: '' };
   }
 
-  const dictionary = (difficulty === 'expert' && window.ADVANCED_WORDS)
+  const baseDictionary = (difficulty === 'expert' && window.ADVANCED_WORDS)
     ? window.ADVANCED_WORDS
     : (window.COMMON_WORDS || ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog']);
+
+  // Exam categories (SSC / Banking / Court / Data Entry) use domain-flavoured pools
+  const EXAM_WORD_BANKS = {
+    banking: ['account', 'balance', 'credit', 'debit', 'ledger', 'interest', 'deposit', 'loan', 'branch', 'cheque', 'transfer', 'statement', 'finance', 'customer', 'transaction', 'budget', 'savings', 'payment', 'audit', 'receipt'],
+    court: ['court', 'order', 'judgment', 'appeal', 'petition', 'evidence', 'witness', 'counsel', 'statute', 'clause', 'hearing', 'verdict', 'legal', 'justice', 'tribunal', 'affidavit', 'plaintiff', 'defendant', 'record', 'notice'],
+    'data-entry': ['entry', 'record', 'sheet', 'column', 'form', 'field', 'serial', 'address', 'total', 'amount', 'code', 'verify', 'upload', 'batch', 'index', 'format', 'report', 'status', 'verify', 'detail']
+  };
+  let dictionary = baseDictionary;
+  if (mode === 'exam' && Array.isArray(EXAM_WORD_BANKS[examCategory])) {
+    dictionary = baseDictionary.concat(EXAM_WORD_BANKS[examCategory]);
+  }
 
   // Practice mode: drill weak words or a random untimed stream
   if (mode === 'practice') {
@@ -70,6 +178,9 @@ function generateWords(options = {}) {
   let targetCount;
   if (mode === 'words') {
     targetCount = parseInt(wordOption, 10) || 50;
+  } else if (mode === 'exam') {
+    const minutes = parseInt(examOption, 10) || 5;
+    targetCount = Math.max(minutes * 60 * 4, 120);
   } else {
     const seconds = parseInt(timeOption, 10) || 30;
     targetCount = Math.max(Math.round(seconds * 4), 70);

@@ -36,6 +36,17 @@
       <span class="brand-title">rupesh <span>typing</span></span>
     </a>
 
+    <div class="daily-hud" id="dailyHud" title="Daily practice streak and goal">
+      <span class="daily-streak" id="dailyStreak" aria-label="Daily streak">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-2 5-2 8a3 3 0 0 0 6 0c0-1-.5-2-1-3 3 2 5 4.5 5 8a8 8 0 1 1-16 0c0-4.5 3.5-8 8-13z"/></svg>
+        <strong id="dailyStreakCount">0</strong>d
+      </span>
+      <div class="daily-goal" title="Daily practice goal">
+        <div class="daily-goal-track"><div class="daily-goal-fill" id="dailyGoalFill"></div></div>
+        <span class="daily-goal-text" id="dailyGoalText">0m / 15m</span>
+      </div>
+    </div>
+
     <nav class="nav-links" aria-label="Primary navigation">
       <a class="nav-link active" href="#test" data-view="test">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -71,7 +82,13 @@
           <button class="config-btn active" data-mode="time" type="button">time</button>
           <button class="config-btn" data-mode="words" type="button">words</button>
           <button class="config-btn" data-mode="quote" type="button">quote</button>
+          <button class="config-btn" data-mode="code" type="button">code</button>
+          <button class="config-btn" data-mode="exam" type="button">exam</button>
           <button class="config-btn" data-mode="custom" type="button">custom</button>
+        </div>
+        <div class="config-divider"></div>
+        <div class="config-group">
+          <button class="config-btn drill-btn" id="btnWeaknessDrill" type="button" title="Smart Weakness Drill — adaptive words from your slowest keys &amp; bigrams">&#9889; smart drill</button>
         </div>
         <div class="config-divider" id="subOptionDivider"></div>
         <div class="config-group" id="subOptionGroup"></div>
@@ -95,6 +112,7 @@
       <div class="typing-box" id="typingBox" role="application" aria-label="Typing test">
         <div class="words-wrapper" id="wordsWrapper"></div>
         <div class="caret" id="caret" aria-hidden="true"></div>
+        <div class="ghost-caret" id="ghostCaret" hidden aria-hidden="true"></div>
         <input type="text" class="hidden-input" id="hiddenInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Typing input" tabindex="-1">
         <div class="unfocused-overlay" id="unfocusedOverlay" hidden>
           <span class="unfocused-msg">
@@ -103,6 +121,9 @@
           </span>
         </div>
       </div>
+
+      <!-- On-screen finger guide (toggle in settings) -->
+      <div class="finger-guide" id="fingerGuide" hidden aria-label="Color-coded home row finger guide"></div>
 
       <!-- Bottom bar -->
       <div class="bottom-bar" id="bottomBar">
@@ -123,6 +144,7 @@
     <!-- ==================== RESULTS VIEW ==================== -->
     <section class="view results-view" id="view-results" hidden>
       <div class="pb-badge" id="resPbBanner" hidden>All-Time Personal Best!</div>
+      <div class="exam-scorecard" id="examResultSection" hidden></div>
 
       <div class="results-hero-grid">
         <div class="results-hero-tile">
@@ -137,7 +159,7 @@
 
       <div class="results-details-grid">
         <div class="detail-item">
-          <span class="detail-label">raw wpm</span>
+          <span class="detail-label" id="resRawWpmLabel">raw wpm</span>
           <span class="detail-val" id="resRawWpm">0</span>
         </div>
         <div class="detail-item">
@@ -171,6 +193,14 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           repeat
         </button>
+        <button class="btn-secondary" id="btnSmartDrillResults" type="button" title="Adaptive drill from your weakest keys and bigrams">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          smart weakness drill
+        </button>
+        <button class="btn-secondary" id="btnDownloadScorecard" type="button" title="Download a dark-themed PNG score card">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          download score card (png)
+        </button>
         <button class="btn-secondary" id="btnPracticeErrors" type="button" hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           practice missed words
@@ -194,6 +224,16 @@
         <div class="stats-section">
           <div class="section-title">personal bests</div>
           <div class="pb-grid" id="pbGrid"></div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">
+            <span>keyboard heatmap</span>
+            <span class="heatmap-legend"><i class="hl-low"></i> weak <i class="hl-high"></i> accurate</span>
+          </div>
+          <div class="heatmap-box">
+            <div class="keyboard-heatmap" id="keyboardHeatmap" role="img" aria-label="QWERTY per-key accuracy heatmap"></div>
+          </div>
         </div>
 
         <div class="stats-section">
@@ -286,6 +326,32 @@
 
           <div class="setting-row">
             <div class="setting-info">
+              <span class="setting-title">ghost pacer</span>
+              <span class="setting-desc">translucent second caret racing at a target speed</span>
+            </div>
+            <div class="setting-control segmented" id="ghostPacerControl">
+              <button class="seg-btn" type="button" data-value="off">off</button>
+              <button class="seg-btn" type="button" data-value="pb">PB</button>
+              <button class="seg-btn" type="button" data-value="40">40</button>
+              <button class="seg-btn" type="button" data-value="60">60</button>
+              <button class="seg-btn" type="button" data-value="80">80</button>
+              <button class="seg-btn" type="button" data-value="100">100</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">finger guide</span>
+              <span class="setting-desc">show color-coded home-row finger zones under the typing box</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkFingerGuide">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
               <span class="setting-title">live wpm</span>
               <span class="setting-desc">show live words per minute while typing</span>
             </div>
@@ -365,6 +431,44 @@
               <button class="seg-btn" type="button" data-value="word">word</button>
             </div>
           </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">strict exam lock</span>
+              <span class="setting-desc">disable backspace during exam mode</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkStrictExamLock">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">exam pass target</span>
+              <span class="setting-desc">minimum official net WPM required to pass</span>
+            </div>
+            <div class="setting-control segmented" id="examTargetControl">
+              <button class="seg-btn" type="button" data-value="35">35 wpm</button>
+              <button class="seg-btn" type="button" data-value="40">40 wpm</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">daily goal</span>
+              <span class="setting-desc">minutes of practice per day for your streak goal bar</span>
+            </div>
+            <div class="setting-control">
+              <select class="theme-select" id="dailyGoalSelect" aria-label="Daily practice goal">
+                <option value="5">5 min</option>
+                <option value="10">10 min</option>
+                <option value="15">15 min</option>
+                <option value="20">20 min</option>
+                <option value="30">30 min</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div class="settings-section">
@@ -412,6 +516,15 @@
         <span class="modal-title">custom test text</span>
         <button class="modal-close-btn" id="customCloseBtn" type="button" aria-label="Close custom text">&times;</button>
       </div>
+      <div class="custom-upload-row">
+        <button class="btn-secondary" id="customUploadBtn" type="button">upload .txt / .md</button>
+        <input type="file" id="customFileInput" class="file-input-hidden" accept=".txt,.md,text/plain,text/markdown">
+        <span class="custom-file-status" id="customFileStatus">or paste notes / articles below</span>
+      </div>
+      <div class="custom-chapter-row" id="customChapterRow" hidden>
+        <label for="customChapterSelect">chapter checkpoint</label>
+        <select class="theme-select chapter-select" id="customChapterSelect"></select>
+      </div>
       <textarea class="custom-textarea" id="customTextInput" placeholder="Paste or type any custom paragraph here..." spellcheck="false"></textarea>
       <div class="modal-actions">
         <button class="btn-secondary" id="customCancelBtn" type="button">cancel</button>
@@ -423,6 +536,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script src="data/words.js"></script>
+  <script src="data/code-snippets.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/word-generator.js"></script>
   <script src="js/statistics.js"></script>

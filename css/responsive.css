@@ -263,3 +263,94 @@
     display: block;
   }
 }
+
+/* ============================================================
+   NEW FEATURE RESPONSIVE TWEAKS
+   ============================================================ */
+@media (max-width: 768px) {
+  .daily-hud {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: center;
+    margin: 0;
+    padding: 0.22rem 0.55rem;
+  }
+
+  .daily-goal-track {
+    width: 72px;
+  }
+
+  .exam-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .heat-key {
+    width: 34px;
+    height: 36px;
+    font-size: 0.66rem;
+  }
+
+  .heat-row {
+    gap: 0.22rem;
+  }
+
+  .heat-key.heat-space {
+    width: 200px;
+  }
+}
+
+@media (max-width: 480px) {
+  .exam-scorecard {
+    padding: 0.85rem;
+  }
+
+  .exam-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exam-card-title {
+    font-size: 0.95rem;
+  }
+
+  .heatmap-box {
+    padding: 0.65rem 0.45rem;
+  }
+
+  .heat-key {
+    width: 27px;
+    height: 30px;
+    border-radius: 4px;
+    font-size: 0.57rem;
+  }
+
+  .heat-row {
+    gap: 0.16rem;
+  }
+
+  .heat-key.heat-space {
+    width: 150px;
+  }
+
+  .heat-key::after {
+    font-size: 0.58rem;
+    padding: 0.26rem 0.4rem;
+  }
+
+  .finger-guide {
+    gap: 0.22rem;
+  }
+
+  .fg-key {
+    width: 24px;
+    height: 24px;
+    font-size: 0.63rem;
+  }
+
+  .fg-label {
+    font-size: 0.5rem;
+  }
+
+  .custom-upload-row {
+    align-items: flex-start;
+  }
+}

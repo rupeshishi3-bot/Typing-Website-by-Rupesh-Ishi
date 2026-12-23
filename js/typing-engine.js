@@ -15,6 +15,8 @@ class TypingEngine {
     this.liveAccEl = options.liveAccEl || document.getElementById('liveAcc');
     this.capsLockWarning = options.capsLockWarning || document.getElementById('capsLockWarning');
     this.unfocusedOverlay = options.unfocusedOverlay || document.getElementById('unfocusedOverlay');
+    this.ghostCaret = options.ghostCaret || document.getElementById('ghostCaret');
+    this.onNextKey = options.onNextKey || null;
     this.onComplete = options.onComplete || (() => {});
 
     // Word state
@@ -23,6 +25,18 @@ class TypingEngine {
     this.submitted = [];
     this.wordMissed = [];
     this.spaceCorrected = [];
+
+    // Code mode state
+    this.isCodeMode = false;
+    this.codeLines = [];
+    this.typedCodeLines = [];
+    this.submittedLines = [];
+    this.autoIndentLen = [];
+    this.autoIndentApplied = [];
+    this.currentLineIdx = 0;
+    this.currentCharIdx = 0;
+    this.codeScrollX = 0;
+    this.codeLanguage = 'javascript';
 
     this.currentWordIdx = 0;
     this.currentLetterIdx = 0;
@@ -42,6 +56,11 @@ class TypingEngine {
     this.quoteOption = 'medium';
     this.customOption = null;
     this.quoteAuthor = null;
+    this.examCategory = 'ssc';
+    this.examOption = 5;
+    this.examTarget = 35;
+    this.customChapterIndex = null;
+    this.customChapterCount = 0;
 
     // Live metrics
     this.timeRemaining = 30;
@@ -50,6 +69,11 @@ class TypingEngine {
     this.scrollOffset = 0;
     this.tabPressed = false;
     this.suppressInputUntil = 0;
+    this.lastKeyTime = 0;
+
+    // Ghost pacer
+    this.ghostActive = false;
+    this.ghostTargetWpm = 0;
 
     this.correctChars = 0;
     this.totalErrors = 0;     // Historical incorrect keypresses (never reduced)
@@ -197,20 +221,47 @@ class TypingEngine {
      ============================================================ */
   start(wordsList, options = {}) {
     const settings = window.Settings ? window.Settings.get() : {};
-    this.words = Array.isArray(wordsList) ? [...wordsList] : [];
     this.mode = options.mode || settings.mode || 'time';
-    this.timeLimit = Number(options.timeOption) || Number(settings.timeOption) || 30;
+    this.isCodeMode = this.mode === 'code';
+    if (this.typingBox) this.typingBox.classList.toggle('code-mode', this.isCodeMode);
+    if (this.isCodeMode) {
+      this.codeLines = Array.isArray(options.codeLines)
+        ? options.codeLines.slice()
+        : (Array.isArray(wordsList) ? wordsList.slice() : []);
+      this.codeLanguage = options.codeLanguage || settings.codeLanguage || 'javascript';
+      this.words = this.codeLines;
+      this.timeLimit = Number(options.timeOption) || Number(settings.timeOption) || 30;
+    } else {
+      this.words = Array.isArray(wordsList) ? [...wordsList] : [];
+      this.codeLines = [];
+      this.codeLanguage = 'javascript';
+      if (this.mode === 'exam') {
+        this.examCategory = options.examCategory || settings.examCategory || 'ssc';
+        this.examOption = Number(options.examOption) || Number(settings.examOption) || 5;
+        this.timeLimit = Number(options.timeOption) || this.examOption * 60;
+      } else {
+        this.timeLimit = Number(options.timeOption) || Number(settings.timeOption) || 30;
+      }
+    }
+    this.examTarget = Number(options.examTarget) || Number(settings.examTarget) || 35;
     this.wordLimit = Number(options.wordOption) || Number(settings.wordOption) || this.words.length || 50;
     this.quoteOption = options.quoteOption || settings.quoteOption || 'medium';
     this.customOption = options.customOption !== undefined ? options.customOption : null;
     this.quoteAuthor = options.quoteAuthor || null;
+    this.customChapterIndex = options.customChapterIndex !== undefined ? options.customChapterIndex : null;
+    this.customChapterCount = Number(options.customChapterCount) || 0;
 
     this.reset();
 
     this.timeRemaining = this.timeLimit;
-    this.renderWords();
+    if (this.isCodeMode) {
+      this.renderCode();
+    } else {
+      this.renderWords();
+    }
     this.updateHud();
     this.updateLiveStats();
+    this.setupGhostPacer();
 
     if (this.isTouchDevice()) {
       this.showOverlay();
@@ -218,11 +269,17 @@ class TypingEngine {
 
     // Position the caret once layout is available
     setTimeout(() => {
-      if (this.currentWordIdx < this.words.length) {
+      if (this.isCodeMode) {
+        if (this.currentLineIdx < this.codeLines.length) {
+          this.scrollCodeIntoView();
+          this.updateCodeCaretPosition();
+        }
+      } else if (this.currentWordIdx < this.words.length) {
         const active = this.getWordEl(this.currentWordIdx);
         if (active) this.scrollWordIntoView(active);
         this.updateCaretPosition();
       }
+      this.updateGhostCaret();
       if (!this.isTouchDevice()) this.focusInput();
     }, 25);
   }
@@ -245,6 +302,7 @@ class TypingEngine {
     this.lastRecordedSecond = 0;
     this.currentWordIdx = 0;
     this.currentLetterIdx = 0;
+    this.lastKeyTime = 0;
 
     this.correctChars = 0;
     this.totalErrors = 0;
@@ -263,6 +321,29 @@ class TypingEngine {
     this.wordMissed = this.words.map(() => 0);
     this.spaceCorrected = this.words.map(() => false);
 
+    // Code mode reset
+    this.currentLineIdx = 0;
+    this.currentCharIdx = 0;
+    this.codeScrollX = 0;
+    if (this.isCodeMode) {
+      this.codeLines = this.codeLines.map(line => String(line || ''));
+      this.typedCodeLines = this.codeLines.map(() => '');
+      this.submittedLines = this.codeLines.map(() => false);
+      this.autoIndentLen = this.codeLines.map(line => {
+        const match = line.match(/^\s*/);
+        return match ? match[0].length : 0;
+      });
+      this.autoIndentApplied = this.codeLines.map((line, index) => index === 0);
+    } else {
+      this.typedCodeLines = [];
+      this.submittedLines = [];
+      this.autoIndentLen = [];
+      this.autoIndentApplied = [];
+    }
+
+    this.ghostActive = false;
+    this.ghostTargetWpm = 0;
+    if (this.ghostCaret) this.ghostCaret.hidden = true;
     if (this.wordsWrapper) {
       this.wordsWrapper.style.transform = 'translateY(0px)';
     }
@@ -273,6 +354,7 @@ class TypingEngine {
     if (document.body) document.body.classList.remove('focus-mode');
     this.hideOverlay();
     if (this.capsLockWarning) this.capsLockWarning.hidden = true;
+    this.notifyNextKey(null);
   }
 
   clearTimers() {
@@ -426,6 +508,54 @@ class TypingEngine {
       return;
     }
 
+    // Code mode: Tab indents, Enter inserts newline with smart auto-indent
+    if (this.isCodeMode) {
+      if (e.key === 'Tab') {
+        if (this.isActive) {
+          if (e.preventDefault) e.preventDefault();
+          this.suppressInputUntil = Date.now() + 80;
+          this.handleCodeTab();
+          return;
+        }
+        // inactive: allow Tab + Enter restart shortcut below
+      } else if (e.key === 'Enter') {
+        if (this.isActive) {
+          if (e.preventDefault) e.preventDefault();
+          this.suppressInputUntil = Date.now() + 80;
+          this.handleCodeEnter();
+          return;
+        }
+        // inactive: allow Tab + Enter restart / finished Enter handler below
+      } else if (e.key === 'Backspace') {
+        if (e.preventDefault) e.preventDefault();
+        this.suppressInputUntil = Date.now() + 80;
+        if (this.isFinished) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+          this.handleCodeCtrlBackspace();
+          return;
+        }
+        const settings = window.Settings ? window.Settings.get() : {};
+        if (settings.confidenceMode) return;
+        this.handleCodeBackspace();
+        return;
+      } else if (e.key === 'Escape') {
+        return;
+      } else if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      } else if (this.isFinished) {
+        return;
+      } else if (e.key.length === 1) {
+        if (e.preventDefault) e.preventDefault();
+        this.suppressInputUntil = Date.now() + 80;
+        this.hideOverlay();
+        if (!this.isActive) this.startTimers();
+        this.processCodeChar(e.key);
+        return;
+      } else {
+        return;
+      }
+    }
+
     // Tab + Enter restarts
     if (e.key === 'Tab') {
       if (e.preventDefault) e.preventDefault();
@@ -457,6 +587,7 @@ class TypingEngine {
     if (e.key === 'Backspace' && (e.ctrlKey || e.metaKey || e.altKey)) {
       if (e.preventDefault) e.preventDefault();
       if (this.isFinished) return;
+      if (this.mode === 'exam' && this.isStrictExamLocked()) return;
       this.suppressInputUntil = Date.now() + 80;
       this.handleCtrlBackspace();
       return;
@@ -469,6 +600,7 @@ class TypingEngine {
     if (e.key === 'Backspace') {
       if (e.preventDefault) e.preventDefault();
       this.suppressInputUntil = Date.now() + 80;
+      if (this.mode === 'exam' && this.isStrictExamLocked()) return;
       const settings = window.Settings ? window.Settings.get() : {};
       if (settings.confidenceMode) return;
       this.handleBackspace();
@@ -521,15 +653,46 @@ class TypingEngine {
     }
 
     const inputType = (e && e.inputType) || '';
+    const settings = window.Settings ? window.Settings.get() : {};
+
+    if (this.isCodeMode) {
+      if (inputType === 'deleteWordBackward') {
+        this.handleCodeCtrlBackspace();
+        this.hiddenInput.value = '';
+        return;
+      }
+      if (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') {
+        if (!settings.confidenceMode) this.handleCodeBackspace();
+        this.hiddenInput.value = '';
+        return;
+      }
+
+      const codeData = (e && e.data) || this.hiddenInput.value;
+      this.hiddenInput.value = '';
+      if (!codeData) return;
+      this.hideOverlay();
+      if (!this.isActive && codeData.replace(/\s/g, '').length > 0) this.startTimers();
+      for (let i = 0; i < codeData.length; i++) {
+        if (this.isFinished) break;
+        const ch = codeData[i];
+        if (ch === '\n' || ch === '\r') this.handleCodeEnter();
+        else if (ch === '\t') this.handleCodeTab();
+        else this.processCodeChar(ch);
+      }
+      return;
+    }
+
     if (inputType === 'deleteWordBackward') {
-      const settings = window.Settings ? window.Settings.get() : {};
-      if (!settings.confidenceMode) this.handleCtrlBackspace();
+      if (!(this.mode === 'exam' && this.isStrictExamLocked()) && !settings.confidenceMode) {
+        this.handleCtrlBackspace();
+      }
       this.hiddenInput.value = '';
       return;
     }
     if (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') {
-      const settings = window.Settings ? window.Settings.get() : {};
-      if (!settings.confidenceMode) this.handleBackspace();
+      if (!(this.mode === 'exam' && this.isStrictExamLocked()) && !settings.confidenceMode) {
+        this.handleBackspace();
+      }
       this.hiddenInput.value = '';
       return;
     }
@@ -587,7 +750,7 @@ class TypingEngine {
       this.secondErrors = 0;
     }
 
-    if (this.mode === 'time') {
+    if (this.mode === 'time' || this.mode === 'exam') {
       this.timeRemaining = Math.max(0, this.timeLimit - elapsed);
       if (this.timeRemaining <= 0.0001) {
         this.timeRemaining = 0;
@@ -599,6 +762,36 @@ class TypingEngine {
 
     this.updateHud();
     this.updateLiveStats();
+    this.updateGhostCaret();
+  }
+
+  getKeyLatency() {
+    const now = Date.now();
+    const latency = this.lastKeyTime
+      ? Math.max(30, Math.min(3000, now - this.lastKeyTime))
+      : 220;
+    this.lastKeyTime = now;
+    return latency;
+  }
+
+  recordKeyMetric(char, isCorrect, latency) {
+    if (!window.Statistics || typeof window.Statistics.recordKeyStat !== 'function') return;
+    window.Statistics.recordKeyStat(char, isCorrect, latency);
+  }
+
+  recordBigramMetric(original, index, typedChar, latency) {
+    if (!window.Statistics || typeof window.Statistics.recordBigramStat !== 'function') return;
+    const word = String(original || '').toLowerCase();
+    if (!/^[a-z]+$/.test(word) || index <= 0) return;
+    const expectedChar = word[index];
+    if (!expectedChar) return;
+    const isCorrect = String(typedChar || '').toLowerCase() === expectedChar;
+    const prev = word[index - 1];
+    if (prev) window.Statistics.recordBigramStat(prev + expectedChar, isCorrect, latency);
+    if (index > 1) {
+      const prev2 = word[index - 2];
+      if (prev2) window.Statistics.recordBigramStat(prev2 + prev + expectedChar, isCorrect, latency);
+    }
   }
 
   processCharInput(char) {
@@ -618,9 +811,14 @@ class TypingEngine {
     }
 
     this.totalKeyStrokes++;
+    const latency = this.getKeyLatency();
 
     if (index < original.length) {
-      if (char === original[index]) {
+      const expected = original[index];
+      const isCorrect = char === expected;
+      this.recordKeyMetric(expected, isCorrect, latency);
+      this.recordBigramMetric(original, index, char, latency);
+      if (isCorrect) {
         this.correctChars++;
         this.playSound('click');
       } else {
@@ -628,12 +826,13 @@ class TypingEngine {
         this.secondErrors++;
         this.playSound('error');
         if (window.Statistics && window.Statistics.recordMistype) {
-          window.Statistics.recordMistype(original[index]);
+          window.Statistics.recordMistype(expected);
         }
       }
     } else {
       this.extraChars++;
       this.secondErrors++;
+      this.recordKeyMetric(char, false, latency);
       this.playSound('error');
     }
 
@@ -645,7 +844,7 @@ class TypingEngine {
     const wordEl = this.getWordEl(this.currentWordIdx);
     if (wordEl) this.scrollWordIntoView(wordEl);
 
-    if (this.mode === 'time' && this.currentWordIdx >= this.words.length - 12) {
+    if ((this.mode === 'time' || this.mode === 'exam') && this.currentWordIdx >= this.words.length - 12) {
       this.appendMoreWords();
     }
 
@@ -653,7 +852,7 @@ class TypingEngine {
     this.updateLiveStats();
 
     // Non-timed modes end as soon as the final word's last letter is typed
-    if (this.mode !== 'time' &&
+    if (this.mode !== 'time' && this.mode !== 'exam' &&
         this.currentWordIdx === this.words.length - 1 &&
         this.currentLetterIdx >= original.length) {
       this.finish();
@@ -679,6 +878,8 @@ class TypingEngine {
 
     const hasError = typed !== original;
     const missing = Math.max(0, original.length - typed.length);
+    const latency = this.getKeyLatency();
+    this.recordKeyMetric(' ', true, latency);
 
     if (hasError) {
       if (missing > 0) {
@@ -706,7 +907,7 @@ class TypingEngine {
       return;
     }
 
-    if (this.mode === 'time' && this.currentWordIdx >= this.words.length - 12) {
+    if ((this.mode === 'time' || this.mode === 'exam') && this.currentWordIdx >= this.words.length - 12) {
       this.appendMoreWords();
     }
 
@@ -718,8 +919,14 @@ class TypingEngine {
     this.updateLiveStats();
   }
 
+  isStrictExamLocked() {
+    const settings = window.Settings ? window.Settings.get() : {};
+    return this.mode === 'exam' && settings.strictExamLock !== false;
+  }
+
   handleBackspace() {
     if (this.isFinished) return;
+    if (this.mode === 'exam' && this.isStrictExamLocked()) return;
 
     if (this.currentLetterIdx > 0) {
       this.removeLastChar();
@@ -771,6 +978,7 @@ class TypingEngine {
 
   handleCtrlBackspace() {
     if (this.isFinished) return;
+    if (this.mode === 'exam' && this.isStrictExamLocked()) return;
     const settings = window.Settings ? window.Settings.get() : {};
     if (settings.confidenceMode) return;
 
@@ -932,6 +1140,510 @@ class TypingEngine {
   }
 
   /* ============================================================
+     CODE MODE RENDERING, INPUT & SCROLL
+     ============================================================ */
+  getCodeLineEl(index) {
+    if (!this.wordsWrapper) return null;
+    const el = this.wordsWrapper.children[index];
+    return el && el.classList && el.classList.contains('code-line') ? el : null;
+  }
+
+  getCodeIndent(index) {
+    return this.autoIndentLen[index] || 0;
+  }
+
+  getCodeBody(index) {
+    const line = this.codeLines[index] || '';
+    return line.slice(this.getCodeIndent(index));
+  }
+
+  renderCode() {
+    if (!this.wordsWrapper) return;
+    this.wordsWrapper.style.transform = 'translate(0px, 0px)';
+    this.codeScrollX = 0;
+    this.wordsWrapper.innerHTML = '';
+
+    const frag = document.createDocumentFragment();
+    this.codeLines.forEach((_, index) => {
+      const lineEl = document.createElement('div');
+      lineEl.className = 'code-line';
+      lineEl.dataset.lineIndex = String(index);
+      frag.appendChild(lineEl);
+    });
+    this.wordsWrapper.appendChild(frag);
+    this.codeLines.forEach((_, index) => this.renderCodeLine(index));
+  }
+
+  renderCodeLine(index) {
+    const lineEl = this.getCodeLineEl(index);
+    if (!lineEl) return;
+
+    lineEl.innerHTML = '';
+    lineEl.className = `code-line${index === this.currentLineIdx ? ' active' : ''}`;
+
+    const original = this.codeLines[index] || '';
+    const indentLen = this.getCodeIndent(index);
+    const body = original.slice(indentLen);
+    const typed = this.typedCodeLines[index] || '';
+    const submitted = !!this.submittedLines[index];
+    const indentApplied = index <= this.currentLineIdx || !!this.autoIndentApplied[index];
+    let hasError = false;
+
+    for (let i = 0; i < indentLen; i++) {
+      const span = document.createElement('span');
+      span.className = `letter code-char auto${indentApplied ? ' correct' : ''}`;
+      span.textContent = '\u00A0';
+      lineEl.appendChild(span);
+    }
+
+    const total = Math.max(body.length, typed.length);
+    for (let i = 0; i < total; i++) {
+      const span = document.createElement('span');
+      let cls = 'letter code-char';
+
+      if (i < body.length) {
+        span.textContent = body[i] === ' ' ? '\u00A0' : body[i];
+        if (i < typed.length) {
+          if (typed[i] === body[i]) {
+            cls += ' correct';
+          } else {
+            cls += ' incorrect';
+            hasError = true;
+          }
+        } else if (submitted) {
+          cls += ' missed';
+          hasError = true;
+        }
+      } else {
+        span.textContent = (typed[i] || '') === ' ' ? '\u00A0' : (typed[i] || '');
+        cls += ' extra';
+        hasError = true;
+      }
+
+      span.className = cls;
+      lineEl.appendChild(span);
+    }
+
+    if (submitted && typed.length < body.length) hasError = true;
+    if (hasError) lineEl.classList.add('error-line');
+  }
+
+  getCodeLineStep() {
+    const first = this.getCodeLineEl(0);
+    if (first && first.offsetHeight > 0) return first.offsetHeight;
+    try {
+      const cs = window.getComputedStyle && window.getComputedStyle(this.wordsWrapper);
+      const lh = cs ? parseFloat(cs.lineHeight) : NaN;
+      if (!isNaN(lh) && lh > 0) return lh;
+    } catch (e) { /* ignore */ }
+    return 38;
+  }
+
+  getCodeCaretPosition() {
+    const lineEl = this.getCodeLineEl(this.currentLineIdx);
+    if (!lineEl) return null;
+    const indentLen = this.getCodeIndent(this.currentLineIdx);
+    const typedLen = (this.typedCodeLines[this.currentLineIdx] || '').length;
+    const targetIndex = indentLen + typedLen;
+    const children = lineEl.children;
+
+    let x = lineEl.offsetLeft;
+    let y = lineEl.offsetTop;
+    let h = lineEl.offsetHeight || 0;
+
+    if (children && children.length > 0) {
+      if (targetIndex < children.length) {
+        const ch = children[targetIndex];
+        x = lineEl.offsetLeft + ch.offsetLeft;
+        y = lineEl.offsetTop + ch.offsetTop;
+        h = ch.offsetHeight || h;
+      } else {
+        const last = children[children.length - 1];
+        x = lineEl.offsetLeft + last.offsetLeft + last.offsetWidth;
+        y = lineEl.offsetTop + last.offsetTop;
+        h = last.offsetHeight || h;
+      }
+    }
+    if (!h || h <= 0) h = this.getCodeLineStep();
+    return { x, y, h };
+  }
+
+  updateCodeCaretPosition() {
+    if (!this.caret || !this.wordsWrapper) return;
+    const pos = this.getCodeCaretPosition();
+    if (!pos) return;
+
+    this.caret.style.left = `${Math.round(pos.x - this.codeScrollX)}px`;
+    this.caret.style.top = `${Math.round(pos.y - this.scrollOffset + pos.h * 0.1)}px`;
+    this.caret.style.height = `${Math.round(pos.h * 0.8)}px`;
+    this.caret.classList.add('typing');
+    if (this.caretTypingTimeout) clearTimeout(this.caretTypingTimeout);
+    this.caretTypingTimeout = setTimeout(() => {
+      if (this.caret) this.caret.classList.remove('typing');
+    }, 350);
+
+    const body = this.getCodeBody(this.currentLineIdx);
+    const typed = (this.typedCodeLines[this.currentLineIdx] || '').length;
+    this.notifyNextKey(typed < body.length ? body[typed] : '\n');
+    this.updateGhostCaret();
+  }
+
+  scrollCodeIntoView() {
+    if (!this.wordsWrapper) return;
+    const lineStep = this.getCodeLineStep();
+    const offset = this.currentLineIdx > 1 ? (this.currentLineIdx - 1) * lineStep : 0;
+    this.scrollOffset = offset;
+
+    let xTarget = this.codeScrollX || 0;
+    try {
+      const pos = this.getCodeCaretPosition();
+      const viewportW = (this.typingBox && this.typingBox.clientWidth) || 0;
+      if (pos && viewportW > 40) {
+        if (pos.x - xTarget > viewportW - 26) xTarget = pos.x - viewportW + 26;
+        if (pos.x - xTarget < 12) xTarget = Math.max(0, pos.x - 12);
+      }
+    } catch (e) { /* ignore */ }
+    xTarget = Math.max(0, xTarget);
+    this.codeScrollX = xTarget;
+    this.wordsWrapper.style.transform =
+      `translate(${-Math.round(xTarget)}px, ${-Math.round(offset)}px)`;
+  }
+
+  handleCodeTab() {
+    if (this.isFinished) return;
+    const line = this.currentLineIdx;
+    if (line >= this.codeLines.length) return;
+    const body = this.getCodeBody(line);
+    const typed = this.typedCodeLines[line] || '';
+
+    // Tab types expected indentation spaces; if the next column is not
+    // whitespace (already auto-indented at line start), it is a safe no-op.
+    if (body[typed.length] === ' ') {
+      this.processCodeChar(' ');
+      if (!this.isFinished && body[typed.length + 1] === ' ') {
+        this.processCodeChar(' ');
+      }
+    }
+  }
+
+  handleCodeEnter() {
+    if (this.isFinished) return;
+    const line = this.currentLineIdx;
+    if (line >= this.codeLines.length) return;
+    const body = this.getCodeBody(line);
+    const typed = this.typedCodeLines[line] || '';
+    if (typed.length < body.length) {
+      this.playSound('error');
+      return;
+    }
+
+    this.submittedLines[line] = true;
+    this.autoIndentApplied[line] = true;
+    this.playSound('click');
+    this.renderCodeLine(line);
+
+    this.currentLineIdx++;
+    if (this.currentLineIdx >= this.codeLines.length) {
+      this.finish();
+      return;
+    }
+
+    this.currentCharIdx = 0;
+    this.autoIndentApplied[this.currentLineIdx] = true;
+    this.renderCodeLine(this.currentLineIdx);
+    this.scrollCodeIntoView();
+    this.updateCodeCaretPosition();
+    this.updateHud();
+    this.updateLiveStats();
+  }
+
+  handleCodeBackspace() {
+    if (this.isFinished) return;
+    const line = this.currentLineIdx;
+    if (line >= this.codeLines.length) return;
+    const typed = this.typedCodeLines[line] || '';
+    const body = this.getCodeBody(line);
+
+    if (typed.length > 0) {
+      const pos = typed.length - 1;
+      const removed = typed[pos];
+      if (pos < body.length) {
+        if (removed === body[pos]) this.correctChars = Math.max(0, this.correctChars - 1);
+      } else {
+        this.extraChars = Math.max(0, this.extraChars - 1);
+      }
+      this.typedCodeLines[line] = typed.slice(0, -1);
+      this.currentCharIdx = this.typedCodeLines[line].length;
+      this.renderCodeLine(line);
+      this.scrollCodeIntoView();
+      this.updateCodeCaretPosition();
+      this.updateLiveStats();
+      return;
+    }
+
+    if (line > 0) {
+      const prev = line - 1;
+      this.submittedLines[prev] = false;
+      this.autoIndentApplied[prev] = true;
+      this.currentLineIdx = prev;
+      this.currentCharIdx = (this.typedCodeLines[prev] || '').length;
+      this.renderCodeLine(line);
+      this.renderCodeLine(prev);
+      this.scrollCodeIntoView();
+      this.updateCodeCaretPosition();
+      this.updateHud();
+      this.updateLiveStats();
+    }
+  }
+
+  handleCodeCtrlBackspace() {
+    if (this.isFinished) return;
+    const line = this.currentLineIdx;
+    if (line >= this.codeLines.length) return;
+    const typed = this.typedCodeLines[line] || '';
+    const body = this.getCodeBody(line);
+
+    if (typed.length === 0) {
+      this.handleCodeBackspace();
+      return;
+    }
+
+    for (let i = 0; i < typed.length; i++) {
+      if (i < body.length) {
+        if (typed[i] === body[i]) this.correctChars = Math.max(0, this.correctChars - 1);
+      } else {
+        this.extraChars = Math.max(0, this.extraChars - 1);
+      }
+    }
+    this.typedCodeLines[line] = '';
+    this.currentCharIdx = 0;
+    this.renderCodeLine(line);
+    this.scrollCodeIntoView();
+    this.updateCodeCaretPosition();
+    this.updateLiveStats();
+  }
+
+  processCodeChar(char) {
+    if (this.isFinished) return;
+    const line = this.currentLineIdx;
+    if (line >= this.codeLines.length) return;
+
+    const body = this.getCodeBody(line);
+    const typed = this.typedCodeLines[line] || '';
+    const index = typed.length;
+    const settings = window.Settings ? window.Settings.get() : {};
+
+    if (settings.stopOnError === 'letter') {
+      const expected = body[index];
+      if (!expected || char !== expected) {
+        this.playSound('error');
+        return;
+      }
+    }
+
+    this.totalKeyStrokes++;
+    const latency = this.getKeyLatency();
+    const isCorrect = index < body.length && char === body[index];
+    const expected = index < body.length ? body[index] : char;
+
+    this.recordKeyMetric(expected, isCorrect, latency);
+    if (index > 0) {
+      const expectedPrev = body[index - 1] || '';
+      const expectedNow = index < body.length ? body[index] : char;
+      const ok = char === expectedNow;
+      if (expectedPrev && expectedNow && window.Statistics && window.Statistics.recordBigramStat) {
+        window.Statistics.recordBigramStat((expectedPrev + expectedNow).toLowerCase(), ok, latency);
+        if (index > 1) {
+          const prev2 = body[index - 2] || '';
+          if (prev2) {
+            window.Statistics.recordBigramStat((prev2 + expectedPrev + expectedNow).toLowerCase(), ok, latency);
+          }
+        }
+      }
+    }
+
+    if (index < body.length) {
+      if (isCorrect) {
+        this.correctChars++;
+        this.playSound('click');
+      } else {
+        this.totalErrors++;
+        this.secondErrors++;
+        this.playSound('error');
+        if (window.Statistics && window.Statistics.recordMistype) {
+          window.Statistics.recordMistype(body[index]);
+        }
+      }
+    } else {
+      this.extraChars++;
+      this.secondErrors++;
+      this.playSound('error');
+    }
+
+    this.typedCodeLines[line] = typed + char;
+    this.currentCharIdx = this.typedCodeLines[line].length;
+    this.renderCodeLine(line);
+    this.scrollCodeIntoView();
+    this.updateCodeCaretPosition();
+    this.updateHud();
+    this.updateLiveStats();
+
+    if (this.currentLineIdx === this.codeLines.length - 1 &&
+        this.typedCodeLines[line].length >= body.length) {
+      this.finish();
+    }
+  }
+
+  notifyNextKey(char) {
+    const key = char === undefined ? null : char;
+    if (typeof this.onNextKey === 'function') {
+      try { this.onNextKey(key); } catch (e) { /* ignore */ }
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' &&
+        typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('typing-next-key', { detail: { key } }));
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  /* ============================================================
+     GHOST PACER CARET
+     ============================================================ */
+  setupGhostPacer() {
+    this.ghostActive = false;
+    this.ghostTargetWpm = 0;
+    const settings = window.Settings ? window.Settings.get() : {};
+    const choice = String(settings.ghostPacer || 'off');
+    let wpm = 0;
+
+    if (choice === 'pb') {
+      let pbWpm = 0;
+      try {
+        const pbs = window.Statistics ? window.Statistics.getPersonalBests() : {};
+        const modeKey = this.getGhostModeKey();
+        if (pbs && pbs[modeKey] && Number(pbs[modeKey].wpm) > 0) {
+          pbWpm = Number(pbs[modeKey].wpm);
+        }
+        if (!pbWpm && pbs && typeof pbs === 'object') {
+          Object.values(pbs).forEach(pb => {
+            if (pb && Number(pb.wpm) > pbWpm) pbWpm = Number(pb.wpm);
+          });
+        }
+      } catch (e) { /* ignore */ }
+      wpm = pbWpm || 40;
+    } else if (choice !== 'off') {
+      wpm = Number(choice) || 0;
+    }
+
+    if (wpm > 0) {
+      this.ghostActive = true;
+      this.ghostTargetWpm = Math.max(10, Math.min(300, wpm));
+    }
+    if (this.ghostCaret) this.ghostCaret.hidden = true;
+  }
+
+  getGhostModeKey() {
+    const mode = this.mode;
+    let option;
+    if (mode === 'time') option = this.timeLimit;
+    else if (mode === 'words') option = this.wordLimit;
+    else if (mode === 'quote') option = this.quoteOption;
+    else if (mode === 'code') option = this.codeLanguage;
+    else if (mode === 'exam') option = this.examOption;
+    else if (mode === 'custom') option = 'custom';
+    else if (mode === 'drill') option = 'smart';
+    else option = 'practice';
+    return `${mode}:${option}`;
+  }
+
+  updateGhostCaret() {
+    if (!this.ghostCaret) return;
+    if (!this.ghostActive || !this.isActive || this.isFinished || !this.startTime) {
+      this.ghostCaret.hidden = true;
+      return;
+    }
+
+    const elapsed = this.getElapsedSeconds();
+    const charPos = elapsed * ((this.ghostTargetWpm * 5) / 60);
+    const pos = this.getGhostPositionAtChar(charPos);
+    if (!pos) {
+      this.ghostCaret.hidden = true;
+      return;
+    }
+
+    this.ghostCaret.hidden = false;
+    this.ghostCaret.style.left = `${Math.round(pos.x - (this.isCodeMode ? this.codeScrollX : 0))}px`;
+    this.ghostCaret.style.top = `${Math.round(pos.y - this.scrollOffset + pos.h * 0.1)}px`;
+    this.ghostCaret.style.height = `${Math.round(pos.h * 0.8)}px`;
+  }
+
+  getGhostPositionAtChar(charPos) {
+    let remaining = Math.max(0, Math.floor(Number(charPos) || 0));
+
+    if (this.isCodeMode) {
+      for (let i = 0; i < this.codeLines.length; i++) {
+        const line = this.codeLines[i] || '';
+        const len = line.length;
+        if (remaining <= len) {
+          const lineEl = this.getCodeLineEl(i);
+          if (!lineEl) return null;
+          const children = lineEl.children;
+          let x = lineEl.offsetLeft;
+          let y = lineEl.offsetTop;
+          let h = lineEl.offsetHeight || this.getCodeLineStep();
+          if (children && children.length > 0) {
+            if (remaining < len) {
+              const ch = children[remaining];
+              x = lineEl.offsetLeft + ch.offsetLeft;
+              y = lineEl.offsetTop + ch.offsetTop;
+              h = ch.offsetHeight || h;
+            } else {
+              const last = children[children.length - 1];
+              x = lineEl.offsetLeft + last.offsetLeft + last.offsetWidth;
+              y = lineEl.offsetTop + last.offsetTop;
+              h = last.offsetHeight || h;
+            }
+          }
+          return { x, y, h };
+        }
+        remaining -= len + 1;
+      }
+      return null;
+    }
+
+    for (let i = 0; i < this.words.length; i++) {
+      const word = this.words[i] || '';
+      const len = word.length;
+      if (remaining <= len) {
+        const wordEl = this.getWordEl(i);
+        if (!wordEl) return null;
+        const children = wordEl.children;
+        let x = wordEl.offsetLeft;
+        let y = wordEl.offsetTop;
+        let h = wordEl.offsetHeight || 0;
+        if (children && children.length > 0) {
+          if (remaining < len) {
+            const ch = children[remaining];
+            x = wordEl.offsetLeft + ch.offsetLeft;
+            y = wordEl.offsetTop + ch.offsetTop;
+            h = ch.offsetHeight || h;
+          } else {
+            const last = children[children.length - 1];
+            x = wordEl.offsetLeft + last.offsetLeft + last.offsetWidth;
+            y = wordEl.offsetTop + last.offsetTop;
+            h = last.offsetHeight || h;
+          }
+        }
+        if (!h || h <= 0) h = 32;
+        return { x, y, h };
+      }
+      remaining -= len + 1;
+    }
+    return null;
+  }
+
+  /* ============================================================
      METRICS
      ============================================================ */
   getElapsedSeconds() {
@@ -969,8 +1681,11 @@ class TypingEngine {
 
   updateHud() {
     if (!this.timerEl) return;
-    if (this.mode === 'time') {
+    if (this.mode === 'time' || this.mode === 'exam') {
       this.timerEl.textContent = String(Math.max(0, Math.ceil(this.timeRemaining)));
+    } else if (this.isCodeMode) {
+      const line = Math.min(this.currentLineIdx + 1, this.codeLines.length);
+      this.timerEl.textContent = `${line}/${this.codeLines.length}`;
     } else {
       const completed = Math.min(this.currentWordIdx, this.words.length);
       this.timerEl.textContent = `${completed}/${this.words.length}`;
@@ -1004,12 +1719,14 @@ class TypingEngine {
     this.isActive = false;
     this.clearTimers();
     if (document.body) document.body.classList.remove('focus-mode');
+    if (this.ghostCaret) this.ghostCaret.hidden = true;
 
     const elapsed = this.getElapsedSeconds();
-    const reportTime = this.mode === 'time'
+    const isFixedTimer = this.mode === 'time' || this.mode === 'exam';
+    const reportTime = isFixedTimer
       ? this.timeLimit
       : Math.max(Math.round(elapsed), 1);
-    const durationSeconds = this.mode === 'time'
+    const durationSeconds = isFixedTimer
       ? this.timeLimit
       : Math.max(elapsed, 1);
 
@@ -1019,44 +1736,56 @@ class TypingEngine {
     const accuracy = this.calculateAccuracy();
     const consistency = this.calculateConsistency();
 
+    // Exam scoring: Gross WPM = all typed chars / 5 / minutes.
+    // Official Net WPM = Gross WPM - (errors / minutes).
+    const errorCount = this.totalErrors + this.extraChars + this.missedChars;
+    const grossWpm = rawWpm;
+    const examNetWpm = Math.max(
+      Math.round(grossWpm - (errorCount / durationMinutes)),
+      0
+    );
+    const finalWpm = this.mode === 'exam' ? examNetWpm : netWpm;
+
     // Make sure the WPM chart always has at least two points
     const finalPoint = {
       second: reportTime,
-      wpm: netWpm,
+      wpm: finalWpm,
       rawWpm,
       errors: this.secondErrors
     };
     if (this.wpmHistory.length === 0) {
-      this.wpmHistory.push({ second: 1, wpm: netWpm, rawWpm, errors: this.totalErrors });
+      this.wpmHistory.push({ second: 1, wpm: finalWpm, rawWpm, errors: this.totalErrors });
       this.wpmHistory.push(finalPoint);
     } else if (this.wpmHistory.length === 1) {
       this.wpmHistory.push(finalPoint);
     } else {
       const last = this.wpmHistory[this.wpmHistory.length - 1];
       if (last.second === reportTime) {
-        last.wpm = netWpm;
+        last.wpm = finalWpm;
         last.rawWpm = rawWpm;
       } else if (last.second < reportTime) {
         this.wpmHistory.push(finalPoint);
       } else {
-        last.wpm = netWpm;
+        last.wpm = finalWpm;
         last.rawWpm = rawWpm;
       }
     }
 
     // Collect misspelled words for the practice drill
     const errorWordsSet = new Set();
-    this.words.forEach((original, index) => {
-      const typed = this.typedWords[index] || '';
-      const submitted = this.submitted[index] || false;
-      if ((submitted || index < this.currentWordIdx) && typed !== original && typed.length > 0) {
-        const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
-        if (clean.length > 0) errorWordsSet.add(clean);
-      } else if (index === this.currentWordIdx && this.mode !== 'time' && typed !== original && typed.length > 0) {
-        const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
-        if (clean.length > 0) errorWordsSet.add(clean);
-      }
-    });
+    if (this.mode !== 'code') {
+      this.words.forEach((original, index) => {
+        const typed = this.typedWords[index] || '';
+        const submitted = this.submitted[index] || false;
+        if ((submitted || index < this.currentWordIdx) && typed !== original && typed.length > 0) {
+          const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
+          if (clean.length > 0) errorWordsSet.add(clean);
+        } else if (index === this.currentWordIdx && this.mode !== 'time' && this.mode !== 'exam' && typed !== original && typed.length > 0) {
+          const clean = original.replace(/[^a-zA-Z0-9']/g, '').toLowerCase().trim();
+          if (clean.length > 0) errorWordsSet.add(clean);
+        }
+      });
+    }
 
     const mode = this.mode;
     let option;
@@ -1070,17 +1799,37 @@ class TypingEngine {
     } else if (mode === 'quote') {
       option = this.quoteOption;
       modeLabel = `quote ${this.quoteOption}`;
+    } else if (mode === 'code') {
+      option = this.codeLanguage;
+      modeLabel = `code ${this.codeLanguage}`;
+    } else if (mode === 'exam') {
+      const categoryLabel = this.examCategory === 'data-entry'
+        ? 'Data Entry'
+        : this.examCategory.toUpperCase();
+      option = this.examOption;
+      modeLabel = `exam ${this.examOption} min · ${categoryLabel} · target ${this.examTarget} wpm`;
     } else if (mode === 'custom') {
       option = 'custom';
-      modeLabel = 'custom';
+      modeLabel = this.customChapterCount > 1 && this.customChapterIndex !== null
+        ? `custom · chapter ${this.customChapterIndex + 1}/${this.customChapterCount}`
+        : 'custom';
+    } else if (mode === 'drill') {
+      option = 'smart';
+      modeLabel = 'smart weakness drill';
     } else {
       option = 'practice';
       modeLabel = 'practice';
     }
 
+    const examPassed = mode === 'exam'
+      ? examNetWpm >= this.examTarget
+      : null;
+
     const summary = {
-      wpm: netWpm,
-      rawWpm,
+      wpm: finalWpm,
+      netWpm: finalWpm,
+      grossWpm,
+      rawWpm: mode === 'exam' ? grossWpm : rawWpm,
       acc: accuracy,
       consistency,
       correctChars: this.correctChars,
@@ -1094,6 +1843,15 @@ class TypingEngine {
       modeLabel,
       modeKey: `${mode}:${option}`,
       quoteAuthor: this.quoteAuthor,
+      codeLanguage: mode === 'code' ? this.codeLanguage : undefined,
+      examOption: mode === 'exam' ? this.examOption : undefined,
+      examCategory: mode === 'exam' ? this.examCategory : undefined,
+      examTarget: mode === 'exam' ? this.examTarget : undefined,
+      examPassed,
+      errorsCount: errorCount,
+      strictExamLock: mode === 'exam' ? this.isStrictExamLocked() : undefined,
+      customChapterIndex: this.customChapterIndex,
+      customChapterCount: this.customChapterCount,
       date: Date.now(),
       wpmHistory: this.wpmHistory,
       errorWords: Array.from(errorWordsSet)
