@@ -1,116 +1,366 @@
 /* ============================================================
-   THEMES — Monkeytype-inspired palettes
+   THEME STUDIO — 12 curated, colorful palettes + color tokens
    ============================================================ */
 
-:root,
+:root {
+  --bg-color: #15161a;
+  --bg-elevated: #1d1f25;
+  --main-color: #f6c453;
+  --caret-color: #f6c453;
+  --sub-color: #7e8492;
+  --sub-alt-color: #20222a;
+  --text-color: #f1f0e8;
+  --error-color: #ff5d73;
+  --error-extra-color: #a52a3c;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --panel-bg: #1c1e25;
+  --accent-2: #ff9f43;
+  --accent-3: #ff5d73;
+  --grad-main: linear-gradient(135deg, #f6c453 0%, #ff9f43 55%, #ff5d73 100%);
+  --grad-cool: linear-gradient(135deg, #ff9f43 0%, #f6c453 100%);
+  --on-accent: #1a1305;
+  --glass-bg: rgba(20, 21, 26, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-strong: rgba(28, 30, 37, 0.88);
+  --glow-1: rgba(246, 196, 83, 0.22);
+  --glow-2: rgba(255, 93, 115, 0.14);
+  --glow-3: rgba(255, 159, 67, 0.12);
+  --shadow-color: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+/* 1. Serika Gold — classic charcoal + vibrant amber/gold */
 html[data-theme="serika-dark"] {
-  --bg-color: #323437;
-  --main-color: #e2b714;
-  --caret-color: #e2b714;
-  --sub-color: #646669;
-  --sub-alt-color: #2c2e31;
-  --text-color: #d1d0c5;
-  --error-color: #ca4754;
-  --error-extra-color: #7e2a33;
-  --border-color: #3f4246;
-  --panel-bg: #2c2e31;
+  --bg-color: #15161a;
+  --bg-elevated: #1e2027;
+  --main-color: #f6c453;
+  --caret-color: #ffd166;
+  --sub-color: #7e8492;
+  --sub-alt-color: #20222a;
+  --text-color: #f1f0e8;
+  --error-color: #ff5d73;
+  --error-extra-color: #a52a3c;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --panel-bg: #1c1e25;
+  --accent-2: #ff9f43;
+  --accent-3: #ff5d73;
+  --grad-main: linear-gradient(135deg, #f6c453 0%, #ff9f43 55%, #ff5d73 100%);
+  --grad-cool: linear-gradient(135deg, #ff9f43 0%, #f6c453 100%);
+  --on-accent: #1a1305;
+  --glass-bg: rgba(20, 21, 26, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-strong: rgba(28, 30, 37, 0.9);
+  --glow-1: rgba(246, 196, 83, 0.24);
+  --glow-2: rgba(255, 93, 115, 0.15);
+  --glow-3: rgba(255, 159, 67, 0.13);
+  --shadow-color: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 
+/* 2. Cyberpunk Neon — midnight purple + electric cyan & hot pink */
+html[data-theme="cyberpunk"] {
+  --bg-color: #090716;
+  --bg-elevated: #120d2b;
+  --main-color: #00f0ff;
+  --caret-color: #00f0ff;
+  --sub-color: #8076b8;
+  --sub-alt-color: #130e2d;
+  --text-color: #f4ecff;
+  --error-color: #ff2e88;
+  --error-extra-color: #a3004d;
+  --border-color: rgba(0, 240, 255, 0.18);
+  --panel-bg: #120d2b;
+  --accent-2: #ff2e88;
+  --accent-3: #a855f7;
+  --grad-main: linear-gradient(135deg, #00f0ff 0%, #8b5cf6 50%, #ff2e88 100%);
+  --grad-cool: linear-gradient(135deg, #ff2e88 0%, #a855f7 55%, #00f0ff 100%);
+  --on-accent: #070a16;
+  --glass-bg: rgba(15, 11, 38, 0.66);
+  --glass-border: rgba(0, 240, 255, 0.2);
+  --glass-strong: rgba(18, 13, 43, 0.92);
+  --glow-1: rgba(0, 240, 255, 0.26);
+  --glow-2: rgba(255, 46, 136, 0.24);
+  --glow-3: rgba(168, 85, 247, 0.2);
+  --shadow-color: rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+/* 3. Emerald Aurora — forest slate + glowing mint & emerald */
+html[data-theme="emerald-aurora"] {
+  --bg-color: #06130f;
+  --bg-elevated: #0b211b;
+  --main-color: #34f5a5;
+  --caret-color: #5cffc0;
+  --sub-color: #5d8f83;
+  --sub-alt-color: #0b211b;
+  --text-color: #e7fff6;
+  --error-color: #ff6b81;
+  --error-extra-color: #a02338;
+  --border-color: rgba(52, 245, 165, 0.16);
+  --panel-bg: #0a1d18;
+  --accent-2: #22d3ee;
+  --accent-3: #a3e635;
+  --grad-main: linear-gradient(135deg, #34f5a5 0%, #22d3ee 55%, #7c6cff 100%);
+  --grad-cool: linear-gradient(135deg, #a3e635 0%, #34f5a5 55%, #22d3ee 100%);
+  --on-accent: #04140d;
+  --glass-bg: rgba(8, 24, 19, 0.66);
+  --glass-border: rgba(52, 245, 165, 0.18);
+  --glass-strong: rgba(11, 33, 27, 0.92);
+  --glow-1: rgba(52, 245, 165, 0.24);
+  --glow-2: rgba(34, 211, 238, 0.18);
+  --glow-3: rgba(163, 230, 53, 0.12);
+  --shadow-color: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* 4. Sunset Synthwave — rich plum + coral orange & magenta */
+html[data-theme="sunset-synthwave"] {
+  --bg-color: #1b0b24;
+  --bg-elevated: #2a1036;
+  --main-color: #ffb86c;
+  --caret-color: #ffb86c;
+  --sub-color: #a37aa8;
+  --sub-alt-color: #25102f;
+  --text-color: #fff0e6;
+  --error-color: #ff4d8d;
+  --error-extra-color: #a3164c;
+  --border-color: rgba(255, 184, 108, 0.2);
+  --panel-bg: #24102e;
+  --accent-2: #ff6f61;
+  --accent-3: #e040fb;
+  --grad-main: linear-gradient(135deg, #ffb86c 0%, #ff6f61 45%, #e040fb 100%);
+  --grad-cool: linear-gradient(135deg, #e040fb 0%, #ff6f61 55%, #ffb86c 100%);
+  --on-accent: #240a18;
+  --glass-bg: rgba(32, 12, 42, 0.68);
+  --glass-border: rgba(255, 184, 108, 0.2);
+  --glass-strong: rgba(42, 16, 54, 0.92);
+  --glow-1: rgba(255, 111, 97, 0.28);
+  --glow-2: rgba(224, 64, 251, 0.22);
+  --glow-3: rgba(255, 184, 108, 0.18);
+  --shadow-color: rgba(10, 2, 16, 0.6);
+  color-scheme: dark;
+}
+
+/* 5. Royal Indigo — deep navy + electric violet & sky blue */
+html[data-theme="royal-indigo"] {
+  --bg-color: #070d24;
+  --bg-elevated: #0e1738;
+  --main-color: #6ea8ff;
+  --caret-color: #8fbcff;
+  --sub-color: #6f7fae;
+  --sub-alt-color: #0d1635;
+  --text-color: #eef3ff;
+  --error-color: #ff5c8a;
+  --error-extra-color: #a0234c;
+  --border-color: rgba(110, 168, 255, 0.18);
+  --panel-bg: #0c1430;
+  --accent-2: #8b5cf6;
+  --accent-3: #38bdf8;
+  --grad-main: linear-gradient(135deg, #6ea8ff 0%, #8b5cf6 55%, #38bdf8 100%);
+  --grad-cool: linear-gradient(135deg, #38bdf8 0%, #6ea8ff 50%, #8b5cf6 100%);
+  --on-accent: #060c24;
+  --glass-bg: rgba(10, 18, 48, 0.68);
+  --glass-border: rgba(110, 168, 255, 0.2);
+  --glass-strong: rgba(14, 23, 56, 0.92);
+  --glow-1: rgba(110, 168, 255, 0.26);
+  --glow-2: rgba(139, 92, 246, 0.24);
+  --glow-3: rgba(56, 189, 248, 0.16);
+  --shadow-color: rgba(0, 3, 16, 0.6);
+  color-scheme: dark;
+}
+
+/* 6. Dracula Pop — vivid purple & pink on deep slate */
 html[data-theme="dracula"] {
-  --bg-color: #282a36;
-  --main-color: #bd93f9;
-  --caret-color: #bd93f9;
-  --sub-color: #6272a4;
-  --sub-alt-color: #21222c;
+  --bg-color: #22212e;
+  --bg-elevated: #2b2a3d;
+  --main-color: #d3a6ff;
+  --caret-color: #ff79c6;
+  --sub-color: #7d7aa8;
+  --sub-alt-color: #2b2a3d;
   --text-color: #f8f8f2;
-  --error-color: #ff5555;
-  --error-extra-color: #a83232;
-  --border-color: #44475a;
-  --panel-bg: #21222c;
+  --error-color: #ff5c7c;
+  --error-extra-color: #a12b46;
+  --border-color: rgba(211, 166, 255, 0.18);
+  --panel-bg: #29283a;
+  --accent-2: #ff79c6;
+  --accent-3: #8be9fd;
+  --grad-main: linear-gradient(135deg, #d3a6ff 0%, #ff79c6 55%, #ffb86c 100%);
+  --grad-cool: linear-gradient(135deg, #8be9fd 0%, #bd93f9 55%, #ff79c6 100%);
+  --on-accent: #1c1028;
+  --glass-bg: rgba(34, 33, 46, 0.7);
+  --glass-border: rgba(211, 166, 255, 0.2);
+  --glass-strong: rgba(43, 42, 61, 0.92);
+  --glow-1: rgba(211, 166, 255, 0.24);
+  --glow-2: rgba(255, 121, 198, 0.2);
+  --glow-3: rgba(139, 233, 253, 0.14);
+  --shadow-color: rgba(8, 8, 16, 0.55);
   color-scheme: dark;
 }
 
+/* 7. Nord Frost — arctic blue + frost cyan & soft lavender */
 html[data-theme="nord"] {
-  --bg-color: #2e3440;
-  --main-color: #88c0d0;
-  --caret-color: #88c0d0;
-  --sub-color: #4c566a;
-  --sub-alt-color: #272c36;
-  --text-color: #d8dee9;
-  --error-color: #bf616a;
-  --error-extra-color: #7d3b42;
-  --border-color: #3b4252;
-  --panel-bg: #272c36;
+  --bg-color: #232936;
+  --bg-elevated: #2d3445;
+  --main-color: #8fd4e8;
+  --caret-color: #a8e6f5;
+  --sub-color: #70809c;
+  --sub-alt-color: #2c3344;
+  --text-color: #e5edf7;
+  --error-color: #f07a86;
+  --error-extra-color: #9c3a44;
+  --border-color: rgba(143, 212, 232, 0.18);
+  --panel-bg: #2b3243;
+  --accent-2: #88c0d0;
+  --accent-3: #b48ead;
+  --grad-main: linear-gradient(135deg, #8fd4e8 0%, #88c0d0 50%, #b48ead 100%);
+  --grad-cool: linear-gradient(135deg, #b48ead 0%, #8fd4e8 100%);
+  --on-accent: #10202a;
+  --glass-bg: rgba(35, 41, 54, 0.7);
+  --glass-border: rgba(143, 212, 232, 0.2);
+  --glass-strong: rgba(45, 52, 69, 0.92);
+  --glow-1: rgba(136, 192, 208, 0.24);
+  --glow-2: rgba(180, 142, 173, 0.16);
+  --glow-3: rgba(143, 212, 232, 0.12);
+  --shadow-color: rgba(10, 14, 24, 0.5);
   color-scheme: dark;
 }
 
+/* 8. Matrix Hacker — terminal black + neon green */
 html[data-theme="matrix"] {
-  --bg-color: #0d0208;
-  --main-color: #15ff00;
-  --caret-color: #15ff00;
-  --sub-color: #008f11;
-  --sub-alt-color: #050a05;
-  --text-color: #00ff41;
-  --error-color: #ff3131;
-  --error-extra-color: #8a0000;
-  --border-color: #123b12;
-  --panel-bg: #050a05;
+  --bg-color: #030a05;
+  --bg-elevated: #08150b;
+  --main-color: #32ff6a;
+  --caret-color: #6bff95;
+  --sub-color: #2f8f4b;
+  --sub-alt-color: #07140a;
+  --text-color: #c8ffd8;
+  --error-color: #ff4b5c;
+  --error-extra-color: #911a24;
+  --border-color: rgba(50, 255, 106, 0.2);
+  --panel-bg: #07130a;
+  --accent-2: #9dff3c;
+  --accent-3: #00e5a8;
+  --grad-main: linear-gradient(135deg, #32ff6a 0%, #9dff3c 55%, #00e5a8 100%);
+  --grad-cool: linear-gradient(135deg, #00e5a8 0%, #32ff6a 100%);
+  --on-accent: #03140a;
+  --glass-bg: rgba(4, 14, 7, 0.72);
+  --glass-border: rgba(50, 255, 106, 0.22);
+  --glass-strong: rgba(8, 21, 11, 0.92);
+  --glow-1: rgba(50, 255, 106, 0.24);
+  --glow-2: rgba(0, 229, 168, 0.16);
+  --glow-3: rgba(157, 255, 60, 0.12);
+  --shadow-color: rgba(0, 0, 0, 0.65);
   color-scheme: dark;
 }
 
-html[data-theme="catppuccin"] {
-  --bg-color: #1e1e2e;
-  --main-color: #cba6f7;
-  --caret-color: #cba6f7;
-  --sub-color: #6c7086;
-  --sub-alt-color: #181825;
-  --text-color: #cdd6f4;
-  --error-color: #f38ba8;
-  --error-extra-color: #9d4b61;
-  --border-color: #313244;
-  --panel-bg: #181825;
-  color-scheme: dark;
-}
-
-html[data-theme="light"] {
-  --bg-color: #eaeef2;
-  --main-color: #0969da;
-  --caret-color: #0969da;
-  --sub-color: #6e7781;
-  --sub-alt-color: #dfe5ea;
-  --text-color: #24292f;
-  --error-color: #cf222e;
-  --error-extra-color: #82071e;
-  --border-color: #d0d7de;
-  --panel-bg: #dfe5ea;
+/* 9. Solarized Warm — warm parchment orange & teal */
+html[data-theme="solarized-warm"] {
+  --bg-color: #fdf6e3;
+  --bg-elevated: #fffaf0;
+  --main-color: #cb4b16;
+  --caret-color: #d35400;
+  --sub-color: #8a7f6a;
+  --sub-alt-color: #f5ecd6;
+  --text-color: #3b3422;
+  --error-color: #dc322f;
+  --error-extra-color: #9b1c1a;
+  --border-color: rgba(120, 100, 60, 0.18);
+  --panel-bg: #fff9ea;
+  --accent-2: #e07a2f;
+  --accent-3: #2aa198;
+  --grad-main: linear-gradient(135deg, #cb4b16 0%, #e07a2f 55%, #b58900 100%);
+  --grad-cool: linear-gradient(135deg, #2aa198 0%, #268bd2 100%);
+  --on-accent: #fffaf0;
+  --glass-bg: rgba(255, 250, 240, 0.72);
+  --glass-border: rgba(160, 120, 60, 0.2);
+  --glass-strong: rgba(255, 249, 234, 0.94);
+  --glow-1: rgba(224, 122, 47, 0.2);
+  --glow-2: rgba(42, 161, 152, 0.14);
+  --glow-3: rgba(181, 137, 0, 0.12);
+  --shadow-color: rgba(80, 54, 20, 0.18);
   color-scheme: light;
 }
 
-html[data-theme="gruvbox"] {
-  --bg-color: #282828;
-  --main-color: #fabd2f;
-  --caret-color: #fabd2f;
-  --sub-color: #a89984;
-  --sub-alt-color: #1d2021;
-  --text-color: #ebdbb2;
-  --error-color: #fb4934;
-  --error-extra-color: #9d0006;
-  --border-color: #3c3836;
-  --panel-bg: #1d2021;
+/* 10. Crisp Daylight — clean light mode with azure & violet */
+html[data-theme="light"] {
+  --bg-color: #f4f7fb;
+  --bg-elevated: #ffffff;
+  --main-color: #2563eb;
+  --caret-color: #3b82f6;
+  --sub-color: #7a8699;
+  --sub-alt-color: #eaf0f8;
+  --text-color: #162033;
+  --error-color: #e11d48;
+  --error-extra-color: #9f1239;
+  --border-color: rgba(30, 60, 110, 0.12);
+  --panel-bg: #ffffff;
+  --accent-2: #7c3aed;
+  --accent-3: #06b6d4;
+  --grad-main: linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #06b6d4 100%);
+  --grad-cool: linear-gradient(135deg, #06b6d4 0%, #2563eb 55%, #7c3aed 100%);
+  --on-accent: #ffffff;
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-border: rgba(37, 99, 235, 0.14);
+  --glass-strong: rgba(255, 255, 255, 0.94);
+  --glow-1: rgba(37, 99, 235, 0.18);
+  --glow-2: rgba(124, 58, 237, 0.14);
+  --glow-3: rgba(6, 182, 212, 0.12);
+  --shadow-color: rgba(30, 58, 110, 0.16);
+  color-scheme: light;
+}
+
+/* 11. Catppuccin Mocha Pop (bonus) */
+html[data-theme="catppuccin"] {
+  --bg-color: #1e1e2e;
+  --bg-elevated: #262637;
+  --main-color: #cba6f7;
+  --caret-color: #f5c2e7;
+  --sub-color: #7f849c;
+  --sub-alt-color: #262637;
+  --text-color: #cdd6f4;
+  --error-color: #f38ba8;
+  --error-extra-color: #a83e59;
+  --border-color: rgba(203, 166, 247, 0.18);
+  --panel-bg: #242435;
+  --accent-2: #f5c2e7;
+  --accent-3: #89dceb;
+  --grad-main: linear-gradient(135deg, #cba6f7 0%, #f5c2e7 55%, #89b4fa 100%);
+  --grad-cool: linear-gradient(135deg, #94e2d5 0%, #89b4fa 55%, #cba6f7 100%);
+  --on-accent: #1a1428;
+  --glass-bg: rgba(30, 30, 46, 0.7);
+  --glass-border: rgba(203, 166, 247, 0.2);
+  --glass-strong: rgba(38, 38, 55, 0.92);
+  --glow-1: rgba(203, 166, 247, 0.24);
+  --glow-2: rgba(245, 194, 231, 0.18);
+  --glow-3: rgba(137, 220, 235, 0.14);
+  --shadow-color: rgba(8, 8, 18, 0.55);
   color-scheme: dark;
 }
 
-html[data-theme="carbon"] {
-  --bg-color: #313131;
-  --main-color: #f66e0d;
-  --caret-color: #f66e0d;
-  --sub-color: #828282;
-  --sub-alt-color: #2b2b2b;
-  --text-color: #f5e6c8;
-  --error-color: #e63946;
-  --error-extra-color: #9b2226;
-  --border-color: #404040;
-  --panel-bg: #2b2b2b;
+/* 12. Gruvbox Ember (bonus) */
+html[data-theme="gruvbox"] {
+  --bg-color: #211f1d;
+  --bg-elevated: #2b2825;
+  --main-color: #fabd2f;
+  --caret-color: #ffcc4d;
+  --sub-color: #99897a;
+  --sub-alt-color: #2b2825;
+  --text-color: #f2e6c9;
+  --error-color: #fb4934;
+  --error-extra-color: #9d0006;
+  --border-color: rgba(250, 189, 47, 0.18);
+  --panel-bg: #292623;
+  --accent-2: #fe8019;
+  --accent-3: #b8bb26;
+  --grad-main: linear-gradient(135deg, #fabd2f 0%, #fe8019 55%, #fb4934 100%);
+  --grad-cool: linear-gradient(135deg, #b8bb26 0%, #fabd2f 55%, #fe8019 100%);
+  --on-accent: #1b1305;
+  --glass-bg: rgba(33, 31, 29, 0.7);
+  --glass-border: rgba(250, 189, 47, 0.18);
+  --glass-strong: rgba(43, 40, 37, 0.92);
+  --glow-1: rgba(250, 189, 47, 0.22);
+  --glow-2: rgba(254, 128, 25, 0.18);
+  --glow-3: rgba(184, 187, 38, 0.12);
+  --shadow-color: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }

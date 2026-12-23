@@ -18,12 +18,15 @@ class TypingEngine {
     this.ghostCaret = options.ghostCaret || document.getElementById('ghostCaret');
     this.onNextKey = options.onNextKey || null;
     this.onComplete = options.onComplete || (() => {});
+    this.onCombo = options.onCombo || null;
+    this.onWordError = options.onWordError || null;
 
     // Word state
     this.words = [];
     this.typedWords = [];
     this.submitted = [];
     this.wordMissed = [];
+    this.wordHadError = [];
     this.spaceCorrected = [];
 
     // Code mode state
@@ -59,8 +62,15 @@ class TypingEngine {
     this.examCategory = 'ssc';
     this.examOption = 5;
     this.examTarget = 35;
+    this.examPassageTitle = '';
+    this.examBenchmark35 = '';
+    this.examBenchmark40 = '';
     this.customChapterIndex = null;
     this.customChapterCount = 0;
+
+    // Combo streak (consecutive error-free words / code lines)
+    this.combo = 0;
+    this.maxCombo = 0;
 
     // Live metrics
     this.timeRemaining = 30;
@@ -253,6 +263,10 @@ class TypingEngine {
 
     this.reset();
 
+    this.examPassageTitle = options.examPassageTitle || '';
+    this.examBenchmark35 = options.examBenchmark35 || '';
+    this.examBenchmark40 = options.examBenchmark40 || '';
+
     this.timeRemaining = this.timeLimit;
     if (this.isCodeMode) {
       this.renderCode();
@@ -319,6 +333,7 @@ class TypingEngine {
     this.typedWords = this.words.map(() => '');
     this.submitted = this.words.map(() => false);
     this.wordMissed = this.words.map(() => 0);
+    this.wordHadError = this.words.map(() => false);
     this.spaceCorrected = this.words.map(() => false);
 
     // Code mode reset
@@ -354,6 +369,12 @@ class TypingEngine {
     if (document.body) document.body.classList.remove('focus-mode');
     this.hideOverlay();
     if (this.capsLockWarning) this.capsLockWarning.hidden = true;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.examPassageTitle = '';
+    this.examBenchmark35 = '';
+    this.examBenchmark40 = '';
+    this.notifyCombo();
     this.notifyNextKey(null);
   }
 
@@ -475,10 +496,70 @@ class TypingEngine {
       this.typedWords.push('');
       this.submitted.push(false);
       this.wordMissed.push(0);
+      this.wordHadError.push(false);
       this.spaceCorrected.push(false);
       frag.appendChild(this.buildWordElement(wordIdx));
     });
     this.wordsWrapper.appendChild(frag);
+  }
+
+  /* ============================================================
+     COMBO STREAK + ERROR FEEDBACK
+     ============================================================ */
+  comboTier(combo = this.combo) {
+    if (combo >= 100) return 100;
+    if (combo >= 50) return 50;
+    if (combo >= 25) return 25;
+    if (combo >= 10) return 10;
+    return 0;
+  }
+
+  notifyCombo() {
+    const detail = {
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      tier: this.comboTier()
+    };
+    if (typeof this.onCombo === 'function') {
+      try { this.onCombo(detail); } catch (e) { /* ignore */ }
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' &&
+        typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('typing-combo', { detail }));
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  incrementCombo() {
+    this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    this.notifyCombo();
+  }
+
+  resetCombo() {
+    if (this.combo === 0) return;
+    this.combo = 0;
+    this.notifyCombo();
+  }
+
+  triggerWordError(index, isCode = false) {
+    let el = null;
+    try {
+      el = isCode ? this.getCodeLineEl(index) : this.getWordEl(index);
+    } catch (e) { el = null; }
+    if (el) {
+      el.classList.remove('shake');
+      // Restart the shake animation even if the word was already shaking.
+      void el.offsetWidth;
+      el.classList.add('shake');
+      setTimeout(() => {
+        if (el && el.classList) el.classList.remove('shake');
+      }, 420);
+    }
+    if (typeof this.onWordError === 'function') {
+      try { this.onWordError({ index, isCode }); } catch (e) { /* ignore */ }
+    }
   }
 
   /* ============================================================
@@ -812,6 +893,7 @@ class TypingEngine {
 
     this.totalKeyStrokes++;
     const latency = this.getKeyLatency();
+    let charError = false;
 
     if (index < original.length) {
       const expected = original[index];
@@ -824,6 +906,7 @@ class TypingEngine {
       } else {
         this.totalErrors++;
         this.secondErrors++;
+        charError = true;
         this.playSound('error');
         if (window.Statistics && window.Statistics.recordMistype) {
           window.Statistics.recordMistype(expected);
@@ -832,14 +915,20 @@ class TypingEngine {
     } else {
       this.extraChars++;
       this.secondErrors++;
+      charError = true;
       this.recordKeyMetric(char, false, latency);
       this.playSound('error');
     }
 
     this.typedWords[this.currentWordIdx] += char;
     this.currentLetterIdx = this.typedWords[this.currentWordIdx].length;
+    if (charError) this.wordHadError[this.currentWordIdx] = true;
 
     this.renderWord(this.currentWordIdx);
+    if (charError) {
+      this.resetCombo();
+      this.triggerWordError(this.currentWordIdx);
+    }
     this.updateCaretPosition();
     const wordEl = this.getWordEl(this.currentWordIdx);
     if (wordEl) this.scrollWordIntoView(wordEl);
@@ -855,6 +944,9 @@ class TypingEngine {
     if (this.mode !== 'time' && this.mode !== 'exam' &&
         this.currentWordIdx === this.words.length - 1 &&
         this.currentLetterIdx >= original.length) {
+      if (this.typedWords[this.currentWordIdx] === original && !this.wordHadError[this.currentWordIdx]) {
+        this.incrementCombo();
+      }
       this.finish();
     }
   }
@@ -877,6 +969,7 @@ class TypingEngine {
     }
 
     const hasError = typed !== original;
+    const wordHadError = !!this.wordHadError[this.currentWordIdx];
     const missing = Math.max(0, original.length - typed.length);
     const latency = this.getKeyLatency();
     this.recordKeyMetric(' ', true, latency);
@@ -901,6 +994,14 @@ class TypingEngine {
     this.currentLetterIdx = 0;
 
     this.renderWord(finishedIdx);
+    if (hasError) this.triggerWordError(finishedIdx);
+
+    // Update combo streak: only error-free submitted words extend the combo.
+    if (hasError || wordHadError) {
+      this.resetCombo();
+    } else {
+      this.incrementCombo();
+    }
 
     if (this.currentWordIdx >= this.words.length) {
       this.finish();
@@ -1334,6 +1435,8 @@ class TypingEngine {
     const typed = this.typedCodeLines[line] || '';
     if (typed.length < body.length) {
       this.playSound('error');
+      this.resetCombo();
+      this.triggerWordError(line, true);
       return;
     }
 
@@ -1341,6 +1444,12 @@ class TypingEngine {
     this.autoIndentApplied[line] = true;
     this.playSound('click');
     this.renderCodeLine(line);
+    if (typed === body) {
+      this.incrementCombo();
+    } else {
+      this.resetCombo();
+      this.triggerWordError(line, true);
+    }
 
     this.currentLineIdx++;
     if (this.currentLineIdx >= this.codeLines.length) {
@@ -1479,10 +1588,15 @@ class TypingEngine {
       this.secondErrors++;
       this.playSound('error');
     }
+    const codeCharError = !isCorrect;
 
     this.typedCodeLines[line] = typed + char;
     this.currentCharIdx = this.typedCodeLines[line].length;
     this.renderCodeLine(line);
+    if (codeCharError) {
+      this.resetCombo();
+      this.triggerWordError(line, true);
+    }
     this.scrollCodeIntoView();
     this.updateCodeCaretPosition();
     this.updateHud();
@@ -1490,6 +1604,7 @@ class TypingEngine {
 
     if (this.currentLineIdx === this.codeLines.length - 1 &&
         this.typedCodeLines[line].length >= body.length) {
+      if (this.typedCodeLines[line] === body) this.incrementCombo();
       this.finish();
     }
   }
@@ -1850,6 +1965,11 @@ class TypingEngine {
       examPassed,
       errorsCount: errorCount,
       strictExamLock: mode === 'exam' ? this.isStrictExamLocked() : undefined,
+      examPassageTitle: mode === 'exam' ? this.examPassageTitle : undefined,
+      examBenchmark35: mode === 'exam' ? this.examBenchmark35 : undefined,
+      examBenchmark40: mode === 'exam' ? this.examBenchmark40 : undefined,
+      combo: this.combo,
+      maxCombo: this.maxCombo,
       customChapterIndex: this.customChapterIndex,
       customChapterCount: this.customChapterCount,
       date: Date.now(),

@@ -341,6 +341,9 @@ function clearAllData() {
     localStorage.removeItem(KEY_STATS_KEY);
     localStorage.removeItem(BIGRAM_STATS_KEY);
     localStorage.removeItem(DAILY_KEY);
+    if (typeof window !== 'undefined' && window.Gamification && typeof window.Gamification.clear === 'function') {
+      window.Gamification.clear();
+    }
   } catch (e) {
     // ignore
   }

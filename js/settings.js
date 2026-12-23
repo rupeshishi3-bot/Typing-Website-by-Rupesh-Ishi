@@ -12,7 +12,9 @@ const DEFAULT_SETTINGS = {
   wordOption: 50,            // 10, 25, 50, 100
   quoteOption: 'medium',     // short, medium, long
   practiceOption: 'weak words',
-  codeLanguage: 'javascript', // javascript | python | html | cpp
+  codeLanguage: 'javascript', // javascript | python | html | cpp | sql
+  wordPack: 'everyday',      // everyday | tech | science | advanced | all
+  quoteTopic: 'all',         // all | tech | success | philosophy | programming | movies
   examCategory: 'ssc',       // ssc | banking | court | data-entry
   examOption: 5,             // 5, 10, 15 minutes
   examTarget: 35,            // 35 | 40 WPM pass target
@@ -43,14 +45,66 @@ const DEFAULT_SETTINGS = {
 };
 
 const THEMES = [
-  { id: 'serika-dark', name: 'Serika Dark', bg: '#323437', main: '#e2b714', sub: '#646669', text: '#d1d0c5', error: '#ca4754', subAlt: '#2c2e31' },
-  { id: 'dracula', name: 'Dracula', bg: '#282a36', main: '#bd93f9', sub: '#6272a4', text: '#f8f8f2', error: '#ff5555', subAlt: '#21222c' },
-  { id: 'nord', name: 'Nord', bg: '#2e3440', main: '#88c0d0', sub: '#4c566a', text: '#d8dee9', error: '#bf616a', subAlt: '#272c36' },
-  { id: 'matrix', name: 'Matrix', bg: '#0d0208', main: '#15ff00', sub: '#008f11', text: '#00ff41', error: '#ff3131', subAlt: '#050a05' },
-  { id: 'catppuccin', name: 'Catppuccin', bg: '#1e1e2e', main: '#cba6f7', sub: '#6c7086', text: '#cdd6f4', error: '#f38ba8', subAlt: '#181825' },
-  { id: 'light', name: 'Light', bg: '#eaeef2', main: '#0969da', sub: '#6e7781', text: '#24292f', error: '#cf222e', subAlt: '#dfe5ea' },
-  { id: 'gruvbox', name: 'Gruvbox', bg: '#282828', main: '#fabd2f', sub: '#a89984', text: '#ebdbb2', error: '#fb4934', subAlt: '#1d2021' },
-  { id: 'carbon', name: 'Carbon', bg: '#313131', main: '#f66e0d', sub: '#828282', text: '#f5e6c8', error: '#e63946', subAlt: '#2b2b2b' }
+  {
+    id: 'serika-dark', name: 'Serika Gold', tagline: 'Classic charcoal + vibrant amber & gold',
+    bg: '#15161a', main: '#f6c453', sub: '#7e8492', text: '#f1f0e8', error: '#ff5d73',
+    accent2: '#ff9f43', accent3: '#ff5d73', glow: '#f6c453', light: false
+  },
+  {
+    id: 'cyberpunk', name: 'Cyberpunk Neon', tagline: 'Midnight purple + electric cyan & hot pink',
+    bg: '#090716', main: '#00f0ff', sub: '#8076b8', text: '#f4ecff', error: '#ff2e88',
+    accent2: '#ff2e88', accent3: '#a855f7', glow: '#00f0ff', light: false
+  },
+  {
+    id: 'emerald-aurora', name: 'Emerald Aurora', tagline: 'Forest slate + glowing mint & emerald',
+    bg: '#06130f', main: '#34f5a5', sub: '#5d8f83', text: '#e7fff6', error: '#ff6b81',
+    accent2: '#22d3ee', accent3: '#a3e635', glow: '#34f5a5', light: false
+  },
+  {
+    id: 'sunset-synthwave', name: 'Sunset Synthwave', tagline: 'Rich plum + coral orange & magenta',
+    bg: '#1b0b24', main: '#ffb86c', sub: '#a37aa8', text: '#fff0e6', error: '#ff4d8d',
+    accent2: '#ff6f61', accent3: '#e040fb', glow: '#ff6f61', light: false
+  },
+  {
+    id: 'royal-indigo', name: 'Royal Indigo', tagline: 'Deep navy + electric violet & sky blue',
+    bg: '#070d24', main: '#6ea8ff', sub: '#6f7fae', text: '#eef3ff', error: '#ff5c8a',
+    accent2: '#8b5cf6', accent3: '#38bdf8', glow: '#6ea8ff', light: false
+  },
+  {
+    id: 'dracula', name: 'Dracula Pop', tagline: 'Vivid purple, pink & mint on deep slate',
+    bg: '#22212e', main: '#d3a6ff', sub: '#7d7aa8', text: '#f8f8f2', error: '#ff5c7c',
+    accent2: '#ff79c6', accent3: '#8be9fd', glow: '#d3a6ff', light: false
+  },
+  {
+    id: 'nord', name: 'Nord Frost', tagline: 'Arctic blue + frost cyan & soft lavender',
+    bg: '#232936', main: '#8fd4e8', sub: '#70809c', text: '#e5edf7', error: '#f07a86',
+    accent2: '#88c0d0', accent3: '#b48ead', glow: '#8fd4e8', light: false
+  },
+  {
+    id: 'matrix', name: 'Matrix Hacker', tagline: 'Terminal black + electric neon green',
+    bg: '#030a05', main: '#32ff6a', sub: '#2f8f4b', text: '#c8ffd8', error: '#ff4b5c',
+    accent2: '#9dff3c', accent3: '#00e5a8', glow: '#32ff6a', light: false
+  },
+  {
+    id: 'solarized-warm', name: 'Solarized Warm', tagline: 'Warm parchment + burnt orange & teal',
+    bg: '#fdf6e3', main: '#cb4b16', sub: '#8a7f6a', text: '#3b3422', error: '#dc322f',
+    accent2: '#e07a2f', accent3: '#2aa198', glow: '#e07a2f', light: true
+  },
+  {
+    id: 'light', name: 'Crisp Daylight', tagline: 'Clean light mode with azure & violet',
+    bg: '#f4f7fb', main: '#2563eb', sub: '#7a8699', text: '#162033', error: '#e11d48',
+    accent2: '#7c3aed', accent3: '#06b6d4', glow: '#2563eb', light: true
+  },
+  {
+    id: 'catppuccin', name: 'Catppuccin Pop', tagline: 'Pastel purple + pink & sky on mocha',
+    bg: '#1e1e2e', main: '#cba6f7', sub: '#7f849c', text: '#cdd6f4', error: '#f38ba8',
+    accent2: '#f5c2e7', accent3: '#89dceb', glow: '#cba6f7', light: false
+  },
+  {
+    id: 'gruvbox', name: 'Gruvbox Ember', tagline: 'Warm retro dark + amber & ember red',
+    bg: '#211f1d', main: '#fabd2f', sub: '#99897a', text: '#f2e6c9', error: '#fb4934',
+    accent2: '#fe8019', accent3: '#b8bb26', glow: '#fabd2f', light: false
+  }
 ];
 
 const FONTS = ['JetBrains Mono', 'Roboto Mono', 'Space Mono'];
@@ -86,8 +140,20 @@ function loadSettings() {
   if (!['time', 'words', 'quote', 'code', 'exam', 'custom'].includes(currentSettings.mode)) {
     currentSettings.mode = 'time';
   }
-  if (!['javascript', 'python', 'html', 'cpp'].includes(currentSettings.codeLanguage)) {
+  if (!['javascript', 'python', 'html', 'cpp', 'sql'].includes(currentSettings.codeLanguage)) {
     currentSettings.codeLanguage = 'javascript';
+  }
+  if (!['everyday', 'tech', 'science', 'advanced', 'all'].includes(currentSettings.wordPack)) {
+    currentSettings.wordPack = 'everyday';
+  }
+  if (!['all', 'tech', 'success', 'philosophy', 'programming', 'movies'].includes(currentSettings.quoteTopic)) {
+    currentSettings.quoteTopic = 'all';
+  }
+  if (!['short', 'medium', 'long'].includes(currentSettings.quoteOption)) {
+    currentSettings.quoteOption = 'medium';
+  }
+  if (!['normal', 'expert'].includes(currentSettings.difficulty)) {
+    currentSettings.difficulty = 'normal';
   }
   if (!['ssc', 'banking', 'court', 'data-entry'].includes(currentSettings.examCategory)) {
     currentSettings.examCategory = 'ssc';

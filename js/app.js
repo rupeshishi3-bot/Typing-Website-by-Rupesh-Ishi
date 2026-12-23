@@ -7,6 +7,7 @@ let engine = null;
 let currentWords = [];
 let currentTestOptions = {};
 let lastTestSummary = null;
+let lastGamificationResult = null;
 let currentView = 'test';
 
 const VIEW_IDS = {
@@ -34,19 +35,24 @@ document.addEventListener('DOMContentLoaded', () => {
     liveAccEl: document.getElementById('liveAcc'),
     capsLockWarning: document.getElementById('capsLockWarning'),
     unfocusedOverlay: document.getElementById('unfocusedOverlay'),
-    onComplete: handleTestComplete
+    onComplete: handleTestComplete,
+    onCombo: handleComboUpdate,
+    onWordError: handleWordError
   });
 
   initNavigation();
   initModeControls();
   initButtons();
   initThemeControls();
+  initThemePicker();
   initCommandPalette();
   initCustomModal();
   initStatsView();
   initSettingsView();
   initGlobalShortcuts();
   initDailyHud();
+  initQuickLaunch();
+  initDailyChallenge();
 
   window.restartTest = restartTest;
   window.repeatTest = repeatTest;
@@ -59,6 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.startSmartDrill = startSmartDrill;
   window.downloadScorecardPNG = downloadScorecardPNG;
   window.splitIntoChapters = splitIntoChapters;
+  window.openThemePicker = openThemePicker;
+  window.closeThemePicker = closeThemePicker;
 
   window.addEventListener('typing-settings-changed', syncFromSettings);
 
@@ -202,6 +210,22 @@ function addConfigOption(container, label, active, onClick, title) {
   return btn;
 }
 
+function addConfigSelect(container, options, currentValue, onChange, ariaLabel) {
+  const select = document.createElement('select');
+  select.className = 'config-select';
+  select.setAttribute('aria-label', ariaLabel || 'Select option');
+  options.forEach(([value, label]) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    select.appendChild(option);
+  });
+  select.value = String(currentValue);
+  select.addEventListener('change', () => onChange(select.value));
+  container.appendChild(select);
+  return select;
+}
+
 function updateConfigBarUI() {
   const settings = window.Settings.get();
 
@@ -219,22 +243,35 @@ function updateConfigBarUI() {
   if (!subGroup) return;
   subGroup.innerHTML = '';
 
-  if (settings.mode === 'time') {
-    [15, 30, 60, 120].forEach(sec => {
-      addConfigOption(subGroup, String(sec), Number(settings.timeOption || 30) === sec, () => {
-        window.Settings.update({ timeOption: sec });
-        updateConfigBarUI();
-        restartTest();
-      }, `${sec} seconds`);
-    });
-  } else if (settings.mode === 'words') {
-    [10, 25, 50, 100].forEach(count => {
-      addConfigOption(subGroup, String(count), Number(settings.wordOption || 50) === count, () => {
-        window.Settings.update({ wordOption: count });
-        updateConfigBarUI();
-        restartTest();
-      }, `${count} words`);
-    });
+  if (settings.mode === 'time' || settings.mode === 'words') {
+    if (settings.mode === 'time') {
+      [15, 30, 60, 120].forEach(sec => {
+        addConfigOption(subGroup, String(sec), Number(settings.timeOption || 30) === sec, () => {
+          window.Settings.update({ timeOption: sec });
+          updateConfigBarUI();
+          restartTest();
+        }, `${sec} seconds`);
+      });
+    } else {
+      [10, 25, 50, 100].forEach(count => {
+        addConfigOption(subGroup, String(count), Number(settings.wordOption || 50) === count, () => {
+          window.Settings.update({ wordOption: count });
+          updateConfigBarUI();
+          restartTest();
+        }, `${count} words`);
+      });
+    }
+    addConfigSelect(subGroup, [
+      ['everyday', 'words: everyday'],
+      ['tech', 'tech & coding'],
+      ['science', 'science & GK'],
+      ['advanced', 'hard vocab'],
+      ['all', 'all mixed']
+    ], settings.wordPack || 'everyday', (value) => {
+      window.Settings.update({ wordPack: value });
+      updateConfigBarUI();
+      restartTest();
+    }, 'Vocabulary pack');
   } else if (settings.mode === 'quote') {
     ['short', 'medium', 'long'].forEach(len => {
       addConfigOption(subGroup, len, String(settings.quoteOption || 'medium') === len, () => {
@@ -243,12 +280,25 @@ function updateConfigBarUI() {
         restartTest();
       });
     });
+    addConfigSelect(subGroup, [
+      ['all', 'topic: all'],
+      ['tech', 'tech & AI'],
+      ['success', 'success & mindset'],
+      ['philosophy', 'philosophy'],
+      ['programming', 'programming wisdom'],
+      ['movies', 'movie & book lines']
+    ], settings.quoteTopic || 'all', (value) => {
+      window.Settings.update({ quoteTopic: value });
+      updateConfigBarUI();
+      restartTest();
+    }, 'Quote topic');
   } else if (settings.mode === 'code') {
     const languages = [
       ['javascript', 'js'],
       ['python', 'py'],
       ['html', 'html/css'],
-      ['cpp', 'c++']
+      ['cpp', 'c++'],
+      ['sql', 'sql']
     ];
     languages.forEach(([id, label]) => {
       addConfigOption(subGroup, label, String(settings.codeLanguage || 'javascript') === id, () => {
@@ -399,10 +449,13 @@ function generateForSettings(settings, customInfo = null) {
       : settings.timeOption,
     wordOption: settings.wordOption,
     quoteOption: settings.quoteOption,
+    quoteTopic: settings.quoteTopic,
     practiceOption: settings.practiceOption,
     codeLanguage: settings.codeLanguage,
     examCategory: settings.examCategory,
     examOption: settings.examOption,
+    examTarget: settings.examTarget,
+    wordPack: settings.wordPack,
     punctuation: settings.punctuation,
     numbers: settings.numbers,
     difficulty: settings.difficulty,
@@ -410,14 +463,61 @@ function generateForSettings(settings, customInfo = null) {
   });
 
   if (Array.isArray(generated)) {
-    return { words: generated, author: '', lines: null, language: null };
+    return { words: generated, author: '', lines: null, language: null, title: '', benchmark35: '', benchmark40: '' };
   }
   return {
     words: (generated && generated.words) || [],
     author: (generated && generated.author) || '',
     lines: (generated && generated.lines) || null,
-    language: (generated && generated.language) || null
+    language: (generated && generated.language) || null,
+    title: (generated && generated.title) || '',
+    benchmark35: (generated && generated.benchmark35) || '',
+    benchmark40: (generated && generated.benchmark40) || ''
   };
+}
+
+function renderExamPassageStrip() {
+  const strip = document.getElementById('examPassageStrip');
+  if (!strip) return;
+  if (!currentTestOptions || currentTestOptions.mode !== 'exam') {
+    strip.hidden = true;
+    strip.innerHTML = '';
+    return;
+  }
+  const category = currentTestOptions.examCategory === 'data-entry'
+    ? 'Data Entry'
+    : String(currentTestOptions.examCategory || 'ssc').toUpperCase();
+  const title = currentTestOptions.examPassageTitle || 'Competitive Exam Passage';
+  const b35 = currentTestOptions.examBenchmark35 || '35 WPM · 175 words in 5 min';
+  const b40 = currentTestOptions.examBenchmark40 || '40 WPM · 200 words in 5 min';
+  strip.innerHTML = '';
+  const titleSpan = document.createElement('span');
+  titleSpan.className = 'exam-strip-title';
+  const icon = document.createElement('span');
+  icon.textContent = '📜 ';
+  icon.setAttribute('aria-hidden', 'true');
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  titleSpan.appendChild(icon);
+  titleSpan.appendChild(strong);
+
+  const catSpan = document.createElement('span');
+  catSpan.className = 'exam-strip-cat';
+  catSpan.textContent = `${category} · ${currentTestOptions.examOption || 5} min · target ${currentTestOptions.examTarget || 35} WPM`;
+
+  const benchWrap = document.createElement('span');
+  benchWrap.className = 'exam-strip-benchmarks';
+  [b35, b40].forEach(text => {
+    const pill = document.createElement('span');
+    pill.className = 'benchmark-pill';
+    pill.textContent = text;
+    benchWrap.appendChild(pill);
+  });
+
+  strip.appendChild(titleSpan);
+  strip.appendChild(catSpan);
+  strip.appendChild(benchWrap);
+  strip.hidden = false;
 }
 
 function restartTest() {
@@ -462,11 +562,16 @@ function restartTest() {
     examCategory: settings.examCategory,
     examOption: settings.examOption,
     examTarget: settings.examTarget,
+    examPassageTitle: generated.title || '',
+    examBenchmark35: generated.benchmark35 || '',
+    examBenchmark40: generated.benchmark40 || '',
     customChapterIndex: customInfo.chapterIndex,
     customChapterCount: customInfo.chapterCount
   };
   lastTestSummary = null;
+  lastGamificationResult = null;
 
+  renderExamPassageStrip();
   showView('test');
   engine.start(currentWords, currentTestOptions);
 }
@@ -499,7 +604,9 @@ function startSmartDrill() {
     wordOption: words.length
   };
   lastTestSummary = null;
+  lastGamificationResult = null;
 
+  renderExamPassageStrip();
   showView('test');
   engine.start(currentWords, currentTestOptions);
   if (units.length > 0) {
@@ -515,6 +622,7 @@ function repeatTest() {
     restartTest();
     return;
   }
+  renderExamPassageStrip();
   showView('test');
   engine.start(currentWords, {
     ...currentTestOptions,
@@ -547,7 +655,9 @@ function practiceErrors() {
     quoteAuthor: ''
   };
   lastTestSummary = null;
+  lastGamificationResult = null;
 
+  renderExamPassageStrip();
   showView('test');
   engine.start(currentWords, currentTestOptions);
   showToast('Practicing missed words');
@@ -556,6 +666,14 @@ function practiceErrors() {
 function handleTestComplete(summary) {
   lastTestSummary = summary;
   const pbInfo = window.Statistics.saveResult(summary);
+
+  // XP, levels and achievement badges are recorded after the daily log updates.
+  lastGamificationResult = null;
+  try {
+    if (window.Gamification && typeof window.Gamification.recordTest === 'function') {
+      lastGamificationResult = window.Gamification.recordTest(summary);
+    }
+  } catch (e) { lastGamificationResult = null; }
 
   // Populate the results view
   const setText = (id, text) => {
@@ -576,10 +694,17 @@ function handleTestComplete(summary) {
   if (pbBanner) {
     pbBanner.hidden = !pbInfo.isNewPB;
     pbBanner.textContent = 'All-Time Personal Best!';
+    pbBanner.classList.remove('celebrate');
+    if (pbInfo.isNewPB) {
+      void pbBanner.offsetWidth;
+      pbBanner.classList.add('celebrate');
+    }
   }
 
+  renderResultsXp(lastGamificationResult);
   renderExamScorecard(summary);
   updateDailyHud();
+  updateDailyChallengeCard();
 
   const practiceBtn = document.getElementById('btnPracticeErrors');
   if (practiceBtn) {
@@ -593,8 +718,67 @@ function handleTestComplete(summary) {
   }, 60);
 
   if (pbInfo.isNewPB) {
-    setTimeout(() => showToast('New personal best!'), 250);
+    launchConfetti();
+    setTimeout(() => showToast('New personal best! 🎉'), 250);
   }
+
+  if (lastGamificationResult) {
+    const g = lastGamificationResult;
+    if (g.leveledUp) {
+      if (!pbInfo.isNewPB) launchConfetti();
+      setTimeout(() => showToast(`Level up! ${g.newLevel.icon} ${g.newLevel.title}`), 650);
+    }
+    (g.badgesUnlocked || []).forEach((badge, index) => {
+      setTimeout(() => showToast(`${badge.icon} Achievement unlocked: ${badge.name}`), 950 + index * 700);
+    });
+  }
+}
+
+function renderResultsXp(result) {
+  const strip = document.getElementById('resXpStrip');
+  if (!strip) return;
+  if (!result) {
+    strip.hidden = true;
+    strip.innerHTML = '';
+    return;
+  }
+  const level = result.newLevel;
+  strip.innerHTML = '';
+
+  const gain = document.createElement('span');
+  gain.className = 'xp-gain';
+  gain.textContent = `+${result.xpGained} XP`;
+
+  const levelPill = document.createElement('span');
+  levelPill.className = 'xp-level-pill';
+  levelPill.textContent = `${level.icon} Lv ${level.level} · ${level.title}`;
+
+  strip.appendChild(gain);
+  strip.appendChild(levelPill);
+
+  if (result.leveledUp) {
+    const up = document.createElement('span');
+    up.className = 'xp-levelup-pill';
+    up.textContent = `⬆ Level up! ${result.levelTitleBefore} → ${result.levelTitleAfter}`;
+    strip.appendChild(up);
+  }
+
+  const unlocked = result.badgesUnlocked || [];
+  if (unlocked.length > 0) {
+    const badgesWrap = document.createElement('span');
+    badgesWrap.className = 'res-badges-inline';
+    unlocked.forEach(badge => {
+      const chip = document.createElement('span');
+      chip.className = 'res-badge-chip';
+      chip.style.setProperty('--chip-c1', badge.colors ? badge.colors[0] : 'var(--main-color)');
+      chip.style.setProperty('--chip-c2', badge.colors ? badge.colors[1] : 'var(--accent-2)');
+      chip.textContent = `${badge.icon} ${badge.name}`;
+      badgesWrap.appendChild(chip);
+    });
+    strip.appendChild(badgesWrap);
+  }
+
+  strip.hidden = false;
 }
 
 function renderExamScorecard(summary) {
@@ -630,6 +814,12 @@ function renderExamScorecard(summary) {
   title.textContent = `${catLabel} ${summary.examOption || 5} Minute Exam`;
   titleWrap.appendChild(eyebrow);
   titleWrap.appendChild(title);
+  if (summary.examPassageTitle) {
+    const passageLine = document.createElement('span');
+    passageLine.className = 'exam-passage-title';
+    passageLine.textContent = `Passage: ${summary.examPassageTitle}`;
+    titleWrap.appendChild(passageLine);
+  }
 
   const badge = document.createElement('span');
   badge.className = `exam-badge ${passed ? 'pass' : 'fail'}`;
@@ -671,6 +861,21 @@ function renderExamScorecard(summary) {
   const foot = document.createElement('div');
   foot.className = 'exam-card-foot';
   foot.textContent = `Net WPM = Gross WPM − (errors ÷ minutes) · Pass target ${target} WPM`;
+  if (summary.examBenchmark35 || summary.examBenchmark40) {
+    const bench = document.createElement('div');
+    bench.className = 'exam-card-benchmarks';
+    [summary.examBenchmark35, summary.examBenchmark40].filter(Boolean).forEach(text => {
+      const pill = document.createElement('span');
+      pill.className = 'benchmark-pill';
+      pill.textContent = text;
+      bench.appendChild(pill);
+    });
+    section.appendChild(head);
+    section.appendChild(metrics);
+    section.appendChild(foot);
+    section.appendChild(bench);
+    return;
+  }
 
   section.appendChild(head);
   section.appendChild(metrics);
@@ -706,6 +911,8 @@ function setTheme(themeId) {
   window.Settings.update({ theme: theme.id });
   syncThemeSelect();
   updateThemeGridActive();
+  updateThemePickerActive();
+  updateThemeSwatchButton();
   showToast(`theme: ${theme.name.toLowerCase()}`);
   redrawVisibleCharts();
 }
@@ -722,6 +929,116 @@ function updateThemeGridActive() {
   });
 }
 
+/* ============================================================
+   THEME STUDIO PICKER MODAL
+   ============================================================ */
+let themePickerModal = null;
+let themePickerGrid = null;
+
+function initThemePicker() {
+  themePickerModal = document.getElementById('themePickerModal');
+  themePickerGrid = document.getElementById('themePickerGrid');
+  const openBtn = document.getElementById('themePickerBtn');
+  const closeBtn = document.getElementById('themePickerClose');
+
+  if (openBtn) openBtn.addEventListener('click', () => openThemePicker());
+  if (closeBtn) closeBtn.addEventListener('click', () => closeThemePicker());
+  if (themePickerModal) {
+    themePickerModal.addEventListener('click', (e) => {
+      if (e.target === themePickerModal) closeThemePicker();
+    });
+  }
+  updateThemeSwatchButton();
+}
+
+function renderThemePickerGrid() {
+  if (!themePickerGrid) return;
+  const current = window.Settings.get().theme;
+  themePickerGrid.innerHTML = '';
+
+  window.Settings.THEMES.forEach(theme => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = `theme-picker-item${theme.id === current ? ' active' : ''}`;
+    item.dataset.theme = theme.id;
+    item.setAttribute('aria-pressed', theme.id === current ? 'true' : 'false');
+    item.setAttribute('aria-label', `Apply ${theme.name} theme`);
+    item.style.setProperty('--tp-bg', theme.bg);
+    item.style.setProperty('--tp-panel', theme.bg);
+    item.style.setProperty('--tp-main', theme.main);
+    item.style.setProperty('--tp-accent2', theme.accent2 || theme.main);
+    item.style.setProperty('--tp-accent3', theme.accent3 || theme.sub);
+    item.style.setProperty('--tp-text', theme.text);
+    item.style.setProperty('--tp-sub', theme.sub);
+    item.style.setProperty('--tp-error', theme.error || '#ff5d73');
+
+    const swatchColors = [theme.bg, theme.main, theme.accent2 || theme.main, theme.accent3 || theme.sub, theme.text, theme.error || '#ff5d73'];
+    item.innerHTML = `
+      <span class="tp-preview" aria-hidden="true">
+        <span class="tp-preview-bar"><i></i><i></i><i></i></span>
+        <span class="tp-preview-word"><b>type</b><em>fast</em><small>flow</small><span class="tp-preview-caret"></span></span>
+      </span>
+      <span class="tp-info">
+        <span class="tp-name-row">
+          <strong class="tp-name"></strong>
+          <span class="tp-mode-chip">${theme.light ? '☀ light' : '☾ dark'}</span>
+        </span>
+        <span class="tp-tagline"></span>
+      </span>
+      <span class="tp-swatches" aria-hidden="true">${swatchColors.map(color => `<i style="background:${color}"></i>`).join('')}</span>
+      <span class="tp-check" aria-hidden="true">✓</span>
+    `;
+    const nameEl = item.querySelector('.tp-name');
+    const tagEl = item.querySelector('.tp-tagline');
+    if (nameEl) nameEl.textContent = theme.name;
+    if (tagEl) tagEl.textContent = theme.tagline || '';
+
+    item.addEventListener('click', () => {
+      setTheme(theme.id);
+    });
+    themePickerGrid.appendChild(item);
+  });
+}
+
+function updateThemePickerActive() {
+  if (!themePickerGrid) return;
+  const current = window.Settings.get().theme;
+  themePickerGrid.querySelectorAll('.theme-picker-item').forEach(item => {
+    const isActive = item.dataset.theme === current;
+    item.classList.toggle('active', isActive);
+    item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+}
+
+function updateThemeSwatchButton() {
+  const btn = document.getElementById('themePickerBtn');
+  if (!btn) return;
+  const theme = window.Settings.THEMES.find(t => t.id === window.Settings.get().theme) || window.Settings.THEMES[0];
+  if (!theme) return;
+  btn.style.setProperty('--sw-bg', theme.bg);
+  btn.style.setProperty('--sw-main', theme.main);
+  btn.style.setProperty('--sw-accent', theme.accent2 || theme.main);
+}
+
+function openThemePicker() {
+  if (!themePickerModal) return;
+  if (currentView === 'test' && engine) {
+    try { engine.blurInput(); } catch (e) { /* ignore */ }
+  }
+  renderThemePickerGrid();
+  themePickerModal.hidden = false;
+  themePickerModal.classList.add('open');
+}
+
+function closeThemePicker(restoreFocus = true) {
+  if (!themePickerModal) return;
+  themePickerModal.classList.remove('open');
+  themePickerModal.hidden = true;
+  if (restoreFocus && currentView === 'test' && engine && !engine.isFinished) {
+    engine.focusInput();
+  }
+}
+
 function redrawVisibleCharts() {
   if (currentView === 'results' && lastTestSummary) {
     setTimeout(() => {
@@ -733,6 +1050,322 @@ function redrawVisibleCharts() {
       window.Statistics.drawProgressChart('statsChartCanvas', window.Statistics.getHistory());
     }, 30);
   }
+}
+
+/* ============================================================
+   QUICK LAUNCH PILLS
+   ============================================================ */
+function applyQuickSettings(patch, message) {
+  window.Settings.update(patch);
+  updateConfigBarUI();
+  restartTest();
+  if (message) showToast(message);
+}
+
+function initQuickLaunch() {
+  document.querySelectorAll('.quick-pill[data-quick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.quick;
+      if (kind === 'sprint15') {
+        applyQuickSettings({ mode: 'time', timeOption: 15 }, '15s Sprint started');
+      } else if (kind === 'classic30') {
+        applyQuickSettings({ mode: 'time', timeOption: 30 }, '30s Classic started');
+      } else if (kind === 'codejs') {
+        applyQuickSettings({ mode: 'code', codeLanguage: 'javascript' }, 'Code JS snippet loaded');
+      } else if (kind === 'exam35') {
+        applyQuickSettings({ mode: 'exam', examOption: 5, examTarget: 35 }, 'Exam simulation · 35 WPM target');
+      } else if (kind === 'weakness') {
+        startSmartDrill();
+      }
+    });
+  });
+}
+
+/* ============================================================
+   COMBO STREAK HUD + ERROR SHAKE
+   ============================================================ */
+let lastComboValue = 0;
+let lastComboToast = 0;
+
+function handleComboUpdate(detail) {
+  const combo = Math.max(0, Number(detail && detail.combo) || 0);
+  const maxCombo = Math.max(0, Number(detail && detail.maxCombo) || 0);
+  const tier = Number(detail && detail.tier) || 0;
+  const badge = document.getElementById('comboBadge');
+  if (!badge) return;
+  const countEl = document.getElementById('comboCount');
+  if (countEl) countEl.textContent = String(combo);
+  badge.dataset.tier = String(tier);
+  badge.dataset.active = combo > 0 ? 'true' : 'false';
+  badge.classList.toggle('tier-hot', tier >= 10);
+  badge.classList.toggle('max-tier', tier >= 100);
+  badge.title = `Combo streak: ${combo}x · best ${maxCombo}x — complete words without mistakes to build it`;
+
+  if (combo === 0) {
+    lastComboValue = 0;
+    lastComboToast = 0;
+    badge.classList.remove('pop');
+    return;
+  }
+
+  if (combo > lastComboValue) {
+    badge.classList.remove('pop');
+    void badge.offsetWidth;
+    badge.classList.add('pop');
+  }
+  lastComboValue = combo;
+
+  if ((combo === 10 || combo === 25 || combo === 50 || combo === 100) && combo !== lastComboToast) {
+    lastComboToast = combo;
+    const labels = { 10: '10x combo! Heating up 🔥', 25: '25x combo! On fire ⚡', 50: '50x combo! Unstoppable 🌈', 100: '100x LEGENDARY COMBO! 👑' };
+    showToast(labels[combo] || `${combo}x combo!`);
+  }
+}
+
+function handleWordError() {
+  const box = document.getElementById('typingBox');
+  if (!box) return;
+  box.classList.remove('input-error');
+  void box.offsetWidth;
+  box.classList.add('input-error');
+  setTimeout(() => box.classList.remove('input-error'), 260);
+}
+
+/* ============================================================
+   CONFETTI BURST (NEW PB / LEVEL UP)
+   ============================================================ */
+function launchConfetti() {
+  if (typeof document === 'undefined' || !document.body) return;
+  try {
+    const existing = document.getElementById('confettiCanvas');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'confettiCanvas';
+    canvas.className = 'confetti-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx) {
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      return;
+    }
+
+    const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+    const w = (typeof window !== 'undefined' && window.innerWidth) || 1024;
+    const h = (typeof window !== 'undefined' && window.innerHeight) || 768;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.scale(dpr, dpr);
+
+    const cssVars = ['--main-color', '--accent-2', '--accent-3', '--error-color', '--caret-color'];
+    const colors = [];
+    try {
+      const styles = window.getComputedStyle(document.documentElement);
+      cssVars.forEach(name => {
+        const val = styles.getPropertyValue(name).trim();
+        if (val) colors.push(val);
+      });
+    } catch (e) { /* ignore */ }
+    ['#f6c453', '#ff5d73', '#22d3ee', '#a78bfa', '#34d399', '#fb7185', '#f97316'].forEach(c => colors.push(c));
+
+    const particles = [];
+    const count = 150;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
+      const speed = 3 + Math.random() * 10;
+      particles.push({
+        x: w / 2 + (Math.random() - 0.5) * 100,
+        y: h * 0.34 + (Math.random() - 0.5) * 40,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 3.5,
+        size: 4 + Math.random() * 7,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.34,
+        shape: Math.random() < 0.32 ? 'circle' : 'rect'
+      });
+    }
+
+    const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const duration = 2300;
+    const tick = (now) => {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / duration);
+      ctx.clearRect(0, 0, w, h);
+      if (progress >= 1) {
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+        return;
+      }
+      const alpha = Math.max(0, 1 - Math.pow(progress, 2));
+      particles.forEach(p => {
+        p.vy += 0.3;
+        p.vx *= 0.992;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size * 1.3, p.size * 0.66);
+        }
+        ctx.restore();
+      });
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(tick);
+      } else {
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+  } catch (e) { /* confetti is purely decorative */ }
+}
+
+/* ============================================================
+   DAILY CHALLENGE CARD
+   ============================================================ */
+const DAILY_COLLAPSE_KEY = 'rupesh_typing_daily_collapsed_v1';
+let dailyChallengeCollapsed = false;
+
+function getTodayChallenge() {
+  const challenges = [
+    {
+      title: 'Warm-Up Sprint',
+      desc: 'Complete at least 1 typing test today to wake up your fingers.',
+      metric: 'tests', target: 1, unit: 'test',
+      actionLabel: 'start 30s sprint',
+      setup: { mode: 'time', timeOption: 30 }
+    },
+    {
+      title: 'Word Flood',
+      desc: 'Type 250 words today across one or more tests.',
+      metric: 'words', target: 250, unit: 'words',
+      actionLabel: 'start 60s flood',
+      setup: { mode: 'time', timeOption: 60 }
+    },
+    {
+      title: 'Steady Focus',
+      desc: 'Practice for 3 minutes today — calm rhythm beats rushed bursts.',
+      metric: 'seconds', target: 180, unit: 'seconds',
+      actionLabel: 'start 60s focus block',
+      setup: { mode: 'time', timeOption: 60 }
+    },
+    {
+      title: 'Triple Threat',
+      desc: 'Complete 3 typing tests today to build momentum.',
+      metric: 'tests', target: 3, unit: 'tests',
+      actionLabel: 'start 15s sprint',
+      setup: { mode: 'time', timeOption: 15 }
+    },
+    {
+      title: 'Precision Practice',
+      desc: 'Type 150 words today with clean, steady keystrokes.',
+      metric: 'words', target: 150, unit: 'words',
+      actionLabel: 'start 50-word test',
+      setup: { mode: 'words', wordOption: 50 }
+    }
+  ];
+  const dayNumber = Math.floor(Date.now() / 86400000);
+  return challenges[((dayNumber % challenges.length) + challenges.length) % challenges.length];
+}
+
+function formatChallengeTime(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const m = Math.floor(s / 60);
+  const rest = s % 60;
+  if (m <= 0) return `${rest}s`;
+  return rest > 0 ? `${m}m ${rest}s` : `${m}m`;
+}
+
+function getDailyProgressValue(challenge, progress) {
+  if (challenge.metric === 'seconds') return Number(progress.seconds) || 0;
+  if (challenge.metric === 'words') return Number(progress.words) || 0;
+  return Number(progress.tests) || 0;
+}
+
+function updateDailyChallengeCard() {
+  const card = document.getElementById('dailyChallengeCard');
+  const titleEl = document.getElementById('dailyChallengeTitle');
+  const descEl = document.getElementById('dailyChallengeDesc');
+  const fillEl = document.getElementById('dailyChallengeFill');
+  const progressEl = document.getElementById('dailyChallengeProgress');
+  const startBtn = document.getElementById('dailyChallengeStart');
+  const headlineEl = document.getElementById('dailyChallengeHeadline');
+  const streakEl = document.getElementById('dailyChallengeStreak');
+  const toggle = document.getElementById('dailyChallengeToggle');
+  const body = document.getElementById('dailyChallengeBody');
+  if (!card || !titleEl) return;
+
+  const challenge = getTodayChallenge();
+  const settings = window.Settings ? window.Settings.get() : {};
+  const goalMinutes = Math.max(1, Number(settings.dailyGoalMinutes) || 15);
+  let progress = { seconds: 0, words: 0, tests: 0, percent: 0, streak: 0, goalMinutes };
+  try {
+    if (window.Statistics && typeof window.Statistics.getTodayProgress === 'function') {
+      progress = window.Statistics.getTodayProgress(goalMinutes);
+    }
+  } catch (e) { /* ignore */ }
+
+  const raw = Math.max(0, getDailyProgressValue(challenge, progress));
+  const percent = Math.min(100, Math.round((raw / challenge.target) * 100));
+  const completed = raw >= challenge.target;
+  const pctText = challenge.metric === 'seconds'
+    ? `${formatChallengeTime(Math.min(raw, challenge.target))} / ${formatChallengeTime(challenge.target)}`
+    : `${Math.min(raw, challenge.target)} / ${challenge.target} ${challenge.unit}`;
+
+  titleEl.textContent = challenge.title;
+  if (descEl) descEl.textContent = challenge.desc;
+  if (fillEl) fillEl.style.width = `${percent}%`;
+  if (progressEl) progressEl.textContent = completed ? `✓ ${pctText}` : pctText;
+  if (startBtn) startBtn.textContent = completed ? 'play again' : challenge.actionLabel;
+  if (headlineEl) {
+    headlineEl.textContent = completed
+      ? 'Completed — streak secured! Keep practising'
+      : `Today's mission · ${percent}% complete`;
+  }
+  if (streakEl) {
+    const streak = Number(progress.streak) || 0;
+    streakEl.textContent = `🔥 ${streak} day${streak === 1 ? '' : 's'} streak`;
+  }
+  card.classList.toggle('completed', completed);
+  card.classList.toggle('collapsed', dailyChallengeCollapsed);
+  if (body) body.hidden = dailyChallengeCollapsed;
+  if (toggle) toggle.setAttribute('aria-expanded', dailyChallengeCollapsed ? 'false' : 'true');
+}
+
+function initDailyChallenge() {
+  const toggle = document.getElementById('dailyChallengeToggle');
+  const startBtn = document.getElementById('dailyChallengeStart');
+  try {
+    dailyChallengeCollapsed = localStorage.getItem(DAILY_COLLAPSE_KEY) === '1';
+  } catch (e) { dailyChallengeCollapsed = false; }
+
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      dailyChallengeCollapsed = !dailyChallengeCollapsed;
+      try {
+        localStorage.setItem(DAILY_COLLAPSE_KEY, dailyChallengeCollapsed ? '1' : '0');
+      } catch (e) { /* ignore */ }
+      updateDailyChallengeCard();
+    });
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener('click', () => {
+      const challenge = getTodayChallenge();
+      applyQuickSettings(challenge.setup, `Daily Challenge: ${challenge.title}`);
+    });
+  }
+
+  window.addEventListener('typing-stats-updated', updateDailyChallengeCard);
+  updateDailyChallengeCard();
 }
 
 /* ============================================================
@@ -791,7 +1424,7 @@ function buildCommands() {
     });
   });
 
-  [['javascript', 'javascript'], ['python', 'python'], ['html', 'html css'], ['cpp', 'c++']].forEach(([lang, label]) => {
+  [['javascript', 'javascript'], ['python', 'python'], ['html', 'html css'], ['cpp', 'c++'], ['sql', 'sql']].forEach(([lang, label]) => {
     commands.push({
       label: `mode code ${label}`,
       category: 'mode',
@@ -843,6 +1476,36 @@ function buildCommands() {
     label: 'smart weakness drill',
     category: 'mode',
     action: () => startSmartDrill()
+  });
+
+  commands.push({
+    label: 'quick 15s sprint',
+    category: 'mode',
+    action: () => {
+      window.Settings.update({ mode: 'time', timeOption: 15 });
+      updateConfigBarUI();
+      restartTest();
+    }
+  });
+
+  commands.push({
+    label: 'quick code js',
+    category: 'mode',
+    action: () => {
+      window.Settings.update({ mode: 'code', codeLanguage: 'javascript' });
+      updateConfigBarUI();
+      restartTest();
+    }
+  });
+
+  commands.push({
+    label: 'quick exam 35 wpm',
+    category: 'mode',
+    action: () => {
+      window.Settings.update({ mode: 'exam', examOption: 5, examTarget: 35 });
+      updateConfigBarUI();
+      restartTest();
+    }
   });
 
   commands.push({
@@ -1423,6 +2086,8 @@ function initGlobalShortcuts() {
           else if (modal.id === 'customTextModal') {
             closeCustomModal();
             updateConfigBarUI();
+          } else if (modal.id === 'themePickerModal') {
+            closeThemePicker();
           } else {
             modal.classList.remove('open');
             modal.hidden = true;
@@ -1490,6 +2155,144 @@ function formatDuration(totalSeconds) {
   return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
 }
 
+/* ============================================================
+   LEVELS, XP & ACHIEVEMENT BADGES
+   ============================================================ */
+function renderGamificationStats() {
+  const xpPanel = document.getElementById('statsXpPanel');
+  const xpTotal = document.getElementById('xpTotalInline');
+  const badgeGrid = document.getElementById('achievementGrid');
+  const badgeCount = document.getElementById('achievementsCount');
+  if (!window.Gamification) return;
+
+  let profile;
+  try {
+    profile = window.Gamification.getProfile();
+  } catch (e) { return; }
+  if (!profile) return;
+
+  const level = profile.level;
+  const levels = window.Gamification.LEVELS || [];
+  if (xpTotal) xpTotal.textContent = `${profile.xp.toLocaleString()} XP`;
+
+  if (xpPanel) {
+    xpPanel.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'xp-panel';
+    box.style.setProperty('--lvl-color', level.color || 'var(--main-color)');
+
+    const top = document.createElement('div');
+    top.className = 'xp-panel-top';
+
+    const badge = document.createElement('div');
+    badge.className = 'xp-level-badge';
+    badge.innerHTML = `<span class="xp-level-icon" aria-hidden="true">${level.icon}</span>`;
+
+    const copy = document.createElement('div');
+    copy.className = 'xp-level-copy';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'xp-eyebrow';
+    eyebrow.textContent = `Level ${level.level} · ${level.title}`;
+    const numbers = document.createElement('span');
+    numbers.className = 'xp-numbers';
+    numbers.textContent = level.isMaxLevel
+      ? `${profile.xp.toLocaleString()} XP · Max level reached`
+      : `${level.xpIntoLevel.toLocaleString()} / ${level.xpForNext.toLocaleString()} XP to next level`;
+    copy.appendChild(eyebrow);
+    copy.appendChild(numbers);
+    top.appendChild(badge);
+    top.appendChild(copy);
+
+    const nextPill = document.createElement('span');
+    nextPill.className = 'xp-next-pill';
+    nextPill.textContent = level.isMaxLevel
+      ? '👑 Grandmaster'
+      : `${level.xpToNext.toLocaleString()} XP → ${level.nextTitle}`;
+    top.appendChild(nextPill);
+    box.appendChild(top);
+
+    const track = document.createElement('div');
+    track.className = 'xp-progress-track';
+    const fill = document.createElement('div');
+    fill.className = 'xp-progress-fill';
+    fill.style.width = `${Math.max(2, level.progress)}%`;
+    track.appendChild(fill);
+    box.appendChild(track);
+
+    const tierRow = document.createElement('div');
+    tierRow.className = 'xp-tier-row';
+    levels.forEach((lvl, idx) => {
+      const step = document.createElement('span');
+      step.className = `xp-tier${idx <= level.level - 1 ? ' reached' : ''}${idx === level.level - 1 ? ' current' : ''}`;
+      step.title = `${lvl.name} · ${lvl.xp.toLocaleString()} XP`;
+      step.innerHTML = `<span class="xp-tier-icon" aria-hidden="true">${lvl.icon}</span><span class="xp-tier-name">${lvl.name}</span><span class="xp-tier-xp">${lvl.xp.toLocaleString()}</span>`;
+      tierRow.appendChild(step);
+    });
+    box.appendChild(tierRow);
+    xpPanel.appendChild(box);
+  }
+
+  if (badgeCount) {
+    badgeCount.textContent = `${profile.unlockedCount} / ${profile.totalBadges} unlocked`;
+  }
+
+  if (badgeGrid) {
+    badgeGrid.innerHTML = '';
+    (profile.badges || []).forEach((badge, index) => {
+      const card = document.createElement('div');
+      card.className = `badge-card${badge.unlocked ? ' unlocked' : ' locked'}`;
+      card.style.setProperty('--badge-c1', badge.colors ? badge.colors[0] : 'var(--main-color)');
+      card.style.setProperty('--badge-c2', badge.colors ? badge.colors[1] : 'var(--accent-2)');
+      card.style.setProperty('--badge-delay', `${Math.min(index * 35, 400)}ms`);
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', `${badge.name} — ${badge.unlocked ? 'unlocked' : 'locked'}: ${badge.description}`);
+
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'badge-icon-wrap';
+      iconWrap.innerHTML = `<span class="badge-icon" aria-hidden="true">${badge.icon}</span>`;
+
+      const body = document.createElement('div');
+      body.className = 'badge-body';
+      const name = document.createElement('div');
+      name.className = 'badge-name';
+      name.textContent = badge.name;
+      const desc = document.createElement('div');
+      desc.className = 'badge-desc';
+      desc.textContent = badge.description;
+
+      const prog = document.createElement('div');
+      prog.className = 'badge-progress';
+      const track = document.createElement('div');
+      track.className = 'badge-progress-track';
+      const fill = document.createElement('div');
+      fill.className = 'badge-progress-fill';
+      fill.style.width = `${badge.unlocked ? 100 : badge.progress.percent}%`;
+      track.appendChild(fill);
+      const label = document.createElement('span');
+      label.className = 'badge-progress-text';
+      label.textContent = badge.unlocked
+        ? '✓ unlocked'
+        : `${badge.progress.current} / ${badge.progress.target} ${badge.progress.unit}`;
+      prog.appendChild(track);
+      prog.appendChild(label);
+
+      body.appendChild(name);
+      body.appendChild(desc);
+      body.appendChild(prog);
+
+      const status = document.createElement('span');
+      status.className = 'badge-status';
+      status.textContent = badge.unlocked ? 'UNLOCKED' : 'LOCKED';
+      status.setAttribute('aria-hidden', 'true');
+
+      card.appendChild(iconWrap);
+      card.appendChild(body);
+      card.appendChild(status);
+      badgeGrid.appendChild(card);
+    });
+  }
+}
+
 function renderStatsView() {
   const overviewEl = document.getElementById('statsOverview');
   const pbEl = document.getElementById('pbGrid');
@@ -1499,6 +2302,8 @@ function renderStatsView() {
 
   const summary = window.Statistics.getSummaryStats();
   const history = window.Statistics.getHistory();
+
+  renderGamificationStats();
 
   // Overview cards
   overviewEl.innerHTML = '';
@@ -1703,7 +2508,10 @@ function initSettingsView() {
     caretStyleControl: 'caretStyle',
     stopOnErrorControl: 'stopOnError',
     ghostPacerControl: 'ghostPacer',
-    examTargetControl: 'examTarget'
+    examTargetControl: 'examTarget',
+    wordPackControl: 'wordPack',
+    quoteTopicControl: 'quoteTopic',
+    difficultyControl: 'difficulty'
   };
 
   Object.entries(segmentedMap).forEach(([id, key]) => {
@@ -1719,6 +2527,9 @@ function initSettingsView() {
       updateConfigBarUI();
       if (key === 'fontSize' && currentView === 'test' && engine) {
         setTimeout(() => engine.updateCaretPosition(), 30);
+      }
+      if ((key === 'wordPack' || key === 'difficulty') && currentView === 'test') {
+        restartTest();
       }
     });
   });
@@ -1878,6 +2689,9 @@ function syncSettingsControls() {
   syncSegmented('stopOnErrorControl', settings.stopOnError);
   syncSegmented('ghostPacerControl', settings.ghostPacer || 'off');
   syncSegmented('examTargetControl', settings.examTarget || 35);
+  syncSegmented('wordPackControl', settings.wordPack || 'everyday');
+  syncSegmented('quoteTopicControl', settings.quoteTopic || 'all');
+  syncSegmented('difficultyControl', settings.difficulty || 'normal');
 
   const dailyGoalSelect = document.getElementById('dailyGoalSelect');
   if (dailyGoalSelect) {

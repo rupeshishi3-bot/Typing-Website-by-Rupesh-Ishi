@@ -16,6 +16,7 @@
 
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/upgrade.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -60,6 +61,12 @@
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         settings
       </a>
+      <button class="nav-link theme-picker-trigger" id="themePickerBtn" type="button" title="Open Theme Studio" aria-label="Open Theme Studio">
+        <span class="theme-dot-stack" id="themePickerSwatch" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <span class="theme-trigger-label">theme</span>
+      </button>
       <button class="nav-link" id="commandBtn" type="button" title="Command line (Esc / Ctrl+Shift+P)" aria-label="Open command line">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       </button>
@@ -70,6 +77,15 @@
 
     <!-- ==================== TEST VIEW ==================== -->
     <section class="view test-view" id="view-test">
+
+      <!-- Quick-launch pills -->
+      <div class="quick-launch" id="quickLaunch" role="toolbar" aria-label="Quick start tests">
+        <button class="quick-pill" type="button" data-quick="sprint15"><span class="pill-dot"></span>15s Sprint</button>
+        <button class="quick-pill" type="button" data-quick="classic30"><span class="pill-dot"></span>30s Classic</button>
+        <button class="quick-pill" type="button" data-quick="codejs"><span class="pill-dot"></span>Code JS</button>
+        <button class="quick-pill" type="button" data-quick="exam35"><span class="pill-dot"></span>Exam 35 WPM</button>
+        <button class="quick-pill" type="button" data-quick="weakness"><span class="pill-dot"></span>Weakness Drill</button>
+      </div>
 
       <!-- Config bar -->
       <div class="config-bar" id="configBar" role="toolbar" aria-label="Test configuration">
@@ -97,11 +113,20 @@
       <!-- HUD -->
       <div class="test-hud" id="testHud">
         <div class="hud-counter" id="hudTimer">30</div>
-        <div class="hud-live-stats">
-          <div><span class="hud-stat-val" id="liveWpm">0</span>wpm</div>
-          <div><span class="hud-stat-val" id="liveAcc">100%</span></div>
+        <div class="hud-right">
+          <div class="combo-badge" id="comboBadge" data-tier="0" data-active="false" title="Combo streak — complete words without mistakes">
+            <span class="combo-flame" aria-hidden="true">🔥</span>
+            <span class="combo-count"><strong id="comboCount">0</strong>x</span>
+            <span class="combo-word">combo</span>
+          </div>
+          <div class="hud-live-stats">
+            <div><span class="hud-stat-val" id="liveWpm">0</span>wpm</div>
+            <div><span class="hud-stat-val" id="liveAcc">100%</span></div>
+          </div>
         </div>
       </div>
+
+      <div class="exam-passage-strip" id="examPassageStrip" hidden></div>
 
       <div class="caps-lock-warning" id="capsLockWarning" hidden>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L3 13h6v9h6v-9h6z"/></svg>
@@ -139,11 +164,38 @@
         </div>
         <div class="mobile-hint">tap the typing area to start typing on your keyboard</div>
       </div>
+
+      <!-- Collapsible Daily Challenge card -->
+      <section class="daily-challenge-card" id="dailyChallengeCard" aria-label="Daily Challenge">
+        <button class="daily-challenge-head" id="dailyChallengeToggle" type="button" aria-expanded="true" aria-controls="dailyChallengeBody">
+          <span class="dc-icon" aria-hidden="true">🏆</span>
+          <span class="dc-head-text">
+            <span class="dc-eyebrow">Daily Challenge</span>
+            <span class="dc-headline" id="dailyChallengeHeadline">Today's mission</span>
+          </span>
+          <span class="dc-streak-pill" id="dailyChallengeStreak">🔥 0 day streak</span>
+          <svg class="dc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="daily-challenge-body" id="dailyChallengeBody">
+          <div class="dc-main">
+            <div class="dc-info">
+              <div class="dc-title" id="dailyChallengeTitle">Daily mission</div>
+              <div class="dc-desc" id="dailyChallengeDesc">Complete today's challenge to build your streak.</div>
+            </div>
+            <button class="btn-primary dc-start-btn" id="dailyChallengeStart" type="button">start challenge</button>
+          </div>
+          <div class="dc-progress-row">
+            <div class="dc-progress-track"><div class="dc-progress-fill" id="dailyChallengeFill"></div></div>
+            <span class="dc-progress-text" id="dailyChallengeProgress">0 / 1</span>
+          </div>
+        </div>
+      </section>
     </section>
 
     <!-- ==================== RESULTS VIEW ==================== -->
     <section class="view results-view" id="view-results" hidden>
       <div class="pb-badge" id="resPbBanner" hidden>All-Time Personal Best!</div>
+      <div class="results-xp-strip" id="resXpStrip" hidden></div>
       <div class="exam-scorecard" id="examResultSection" hidden></div>
 
       <div class="results-hero-grid">
@@ -217,6 +269,22 @@
 
       <div class="stats-container">
         <div class="stats-section">
+          <div class="section-title">
+            <span>level &amp; xp</span>
+            <span class="xp-total-inline" id="xpTotalInline">0 XP</span>
+          </div>
+          <div id="statsXpPanel"></div>
+        </div>
+
+        <div class="stats-section">
+          <div class="section-title">
+            <span>achievement badges</span>
+            <span class="achievements-count" id="achievementsCount">0 / 12 unlocked</span>
+          </div>
+          <div class="badge-grid" id="achievementGrid"></div>
+        </div>
+
+        <div class="stats-section">
           <div class="section-title">overview</div>
           <div class="overview-grid" id="statsOverview"></div>
         </div>
@@ -270,6 +338,50 @@
         <div class="settings-section">
           <div class="section-title">theme</div>
           <div class="theme-grid" id="themeGrid"></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">content packs</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">vocabulary pack</span>
+              <span class="setting-desc">choose the word bank for time, words and practice modes</span>
+            </div>
+            <div class="setting-control segmented wrap-segmented" id="wordPackControl">
+              <button class="seg-btn" type="button" data-value="everyday">everyday</button>
+              <button class="seg-btn" type="button" data-value="tech">tech</button>
+              <button class="seg-btn" type="button" data-value="science">science</button>
+              <button class="seg-btn" type="button" data-value="advanced">hard</button>
+              <button class="seg-btn" type="button" data-value="all">all</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">quote topic</span>
+              <span class="setting-desc">filter quote mode by theme and length</span>
+            </div>
+            <div class="setting-control segmented wrap-segmented" id="quoteTopicControl">
+              <button class="seg-btn" type="button" data-value="all">all</button>
+              <button class="seg-btn" type="button" data-value="tech">tech &amp; ai</button>
+              <button class="seg-btn" type="button" data-value="success">success</button>
+              <button class="seg-btn" type="button" data-value="philosophy">philosophy</button>
+              <button class="seg-btn" type="button" data-value="programming">programming</button>
+              <button class="seg-btn" type="button" data-value="movies">movies</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-title">difficulty</span>
+              <span class="setting-desc">expert mixes complex vocabulary into everyday tests</span>
+            </div>
+            <div class="setting-control segmented" id="difficultyControl">
+              <button class="seg-btn" type="button" data-value="normal">normal</button>
+              <button class="seg-btn" type="button" data-value="expert">expert</button>
+            </div>
+          </div>
         </div>
 
         <div class="settings-section">
@@ -489,13 +601,28 @@
     <div class="footer-left">
       <a class="footer-link" href="https://github.com/rupeshishi3-bot/Typing-Website-by-Rupesh-Ishi" target="_blank" rel="noopener">github</a>
       <a class="footer-link" href="#settings" data-view="settings">customization</a>
-      <span style="opacity:0.65">v3.0 &bull; client-side</span>
+      <span style="opacity:0.65">v4.0 &bull; client-side</span>
     </div>
     <div class="footer-right">
       <label class="theme-select-label" for="themeSelect">theme</label>
       <select class="theme-select" id="themeSelect" aria-label="Choose theme"></select>
     </div>
   </footer>
+
+  <!-- Theme Picker Modal -->
+  <div class="modal-backdrop" id="themePickerModal" role="dialog" aria-modal="true" aria-label="Theme Studio" hidden>
+    <div class="modal-card theme-picker-card">
+      <div class="modal-header">
+        <div class="tp-header-copy">
+          <span class="modal-title">theme studio</span>
+          <span class="tp-subtitle">12 vibrant palettes with glassmorphism, glows &amp; gradient accents</span>
+        </div>
+        <button class="modal-close-btn" id="themePickerClose" type="button" aria-label="Close Theme Studio">&times;</button>
+      </div>
+      <div class="theme-picker-grid" id="themePickerGrid"></div>
+      <div class="tp-footer-hint">Click any swatch card to apply instantly &middot; <span class="key-badge">esc</span> to close</div>
+    </div>
+  </div>
 
   <!-- Command Palette Modal -->
   <div class="modal-backdrop" id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command line" hidden>
@@ -537,9 +664,11 @@
 
   <script src="data/words.js"></script>
   <script src="data/code-snippets.js"></script>
+  <script src="data/exam-passages.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/word-generator.js"></script>
   <script src="js/statistics.js"></script>
+  <script src="js/gamification.js"></script>
   <script src="js/typing-engine.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -1,7 +1,26 @@
 /**
- * Word Generator — produces word streams for time, words, quote, custom,
- * and practice modes with optional punctuation and numbers.
+ * Word Generator — produces word streams for time, words, quote, code, exam,
+ * custom, and practice modes with word packs, punctuation and numbers.
  */
+
+function getPackDictionary(pack = 'everyday', difficulty = 'normal') {
+  const common = Array.isArray(window.COMMON_WORDS)
+    ? window.COMMON_WORDS
+    : ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog'];
+  const tech = Array.isArray(window.TECH_WORDS) ? window.TECH_WORDS : [];
+  const science = Array.isArray(window.SCIENCE_WORDS) ? window.SCIENCE_WORDS : [];
+  const advanced = Array.isArray(window.ADVANCED_WORDS) ? window.ADVANCED_WORDS : [];
+
+  if (pack === 'tech' && tech.length) return tech;
+  if (pack === 'science' && science.length) return science;
+  if (pack === 'advanced' && advanced.length) return advanced;
+  if (pack === 'all') {
+    const combined = common.concat(tech, science, advanced);
+    return combined.length ? combined : common;
+  }
+  if (difficulty === 'expert' && advanced.length) return advanced;
+  return common;
+}
 
 function generateWords(options = {}) {
   const {
@@ -9,14 +28,17 @@ function generateWords(options = {}) {
     timeOption = 30,
     wordOption = 50,
     quoteOption = 'medium',
+    quoteTopic = 'all',
     practiceOption = 'weak words',
     codeLanguage = 'javascript',
     examCategory = 'ssc',
     examOption = 5,
+    examTarget = 35,
     weaknessUnits = null,
     punctuation = false,
     numbers = false,
     difficulty = 'normal',
+    wordPack = 'everyday',
     customText = ''
   } = options;
 
@@ -28,7 +50,7 @@ function generateWords(options = {}) {
     return ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog'];
   }
 
-  // Developer code mode: real multi-line snippets for JS, Python, HTML/CSS, C++
+  // Developer code mode: real multi-line snippets for JS, Python, HTML/CSS, C++, SQL
   if (mode === 'code') {
     const languages = (window.CODE_SNIPPETS && typeof window.CODE_SNIPPETS === 'object')
       ? window.CODE_SNIPPETS
@@ -46,6 +68,7 @@ function generateWords(options = {}) {
       words: lines,
       lines,
       language: codeLanguage,
+      title: snippet && snippet.title ? snippet.title : '',
       author: ''
     };
   }
@@ -61,7 +84,8 @@ function generateWords(options = {}) {
     if (!units || units.length === 0) units = ['th', 'er', 'in'];
     const common = Array.isArray(window.COMMON_WORDS) ? window.COMMON_WORDS : [];
     const advanced = Array.isArray(window.ADVANCED_WORDS) ? window.ADVANCED_WORDS : [];
-    const source = difficulty === 'expert' ? common.concat(advanced) : common.concat(advanced);
+    const tech = Array.isArray(window.TECH_WORDS) ? window.TECH_WORDS : [];
+    const source = difficulty === 'expert' ? common.concat(advanced, tech) : common.concat(advanced, tech.slice(0, 70));
     const seen = new Set();
     const dictionary = [];
     source.forEach(word => {
@@ -121,10 +145,26 @@ function generateWords(options = {}) {
     return result.slice(0, count);
   }
 
-  // Quote mode
+  // Quote mode with optional topic filter
   if (mode === 'quote') {
-    const pool = (window.QUOTES && window.QUOTES[quoteOption]) ||
-      (window.QUOTES && window.QUOTES.medium) || [];
+    const allQuotes = window.QUOTES || {};
+    const byLength = allQuotes[quoteOption] || allQuotes.medium || [];
+    let pool = byLength;
+    if (quoteTopic && quoteTopic !== 'all' && allQuotes.topics && Array.isArray(allQuotes.topics[quoteTopic])) {
+      const topicPool = allQuotes.topics[quoteTopic];
+      const lengthMatched = topicPool.filter(q => byLength.some(b => b.text === q.text));
+      if (lengthMatched.length > 0) {
+        pool = lengthMatched;
+      } else {
+        const heuristic = topicPool.filter(q => {
+          const len = String(q.text || '').length;
+          if (quoteOption === 'short') return len < 60;
+          if (quoteOption === 'medium') return len >= 60 && len < 120;
+          return len >= 120;
+        });
+        pool = heuristic.length > 0 ? heuristic : topicPool;
+      }
+    }
     if (pool.length > 0) {
       const selected = pool[Math.floor(Math.random() * pool.length)];
       return {
@@ -135,15 +175,41 @@ function generateWords(options = {}) {
     return { words: ['simplicity', 'is', 'the', 'prerequisite', 'for', 'reliability.'], author: '' };
   }
 
-  const baseDictionary = (difficulty === 'expert' && window.ADVANCED_WORDS)
-    ? window.ADVANCED_WORDS
-    : (window.COMMON_WORDS || ['the', 'quick', 'brown', 'fox', 'jumps', 'over', 'the', 'lazy', 'dog']);
+  // Exam mode: formal passages modelled on Indian competitive typing exams
+  if (mode === 'exam') {
+    const passages = Array.isArray(window.EXAM_PASSAGES) ? window.EXAM_PASSAGES : [];
+    let categoryPassages = passages.filter(p => p && p.category === examCategory && typeof p.text === 'string' && p.text.trim());
+    if (categoryPassages.length === 0) categoryPassages = passages.filter(p => p && typeof p.text === 'string' && p.text.trim());
+    if (categoryPassages.length > 0) {
+      const minutes = parseInt(examOption, 10) || 5;
+      const targetWpm = parseInt(examTarget, 10) || 35;
+      const targetCount = Math.max(minutes * Math.max(targetWpm + 15, 45), 120);
+      const passage = categoryPassages[Math.floor(Math.random() * categoryPassages.length)];
+      const baseWords = passage.text.trim().split(/\s+/).filter(Boolean);
+      const words = [];
+      let index = 0;
+      while (words.length < targetCount) {
+        words.push(baseWords[index % baseWords.length]);
+        index++;
+      }
+      return {
+        words,
+        author: '',
+        title: passage.title,
+        benchmark35: passage.benchmark35 || '35 WPM · 175 words in 5 min',
+        benchmark40: passage.benchmark40 || '40 WPM · 200 words in 5 min',
+        examPassageTitle: passage.title
+      };
+    }
+  }
 
-  // Exam categories (SSC / Banking / Court / Data Entry) use domain-flavoured pools
+  const baseDictionary = getPackDictionary(wordPack, difficulty);
+
+  // Exam fallback categories (SSC / Banking / Court / Data Entry) use domain-flavoured pools
   const EXAM_WORD_BANKS = {
     banking: ['account', 'balance', 'credit', 'debit', 'ledger', 'interest', 'deposit', 'loan', 'branch', 'cheque', 'transfer', 'statement', 'finance', 'customer', 'transaction', 'budget', 'savings', 'payment', 'audit', 'receipt'],
     court: ['court', 'order', 'judgment', 'appeal', 'petition', 'evidence', 'witness', 'counsel', 'statute', 'clause', 'hearing', 'verdict', 'legal', 'justice', 'tribunal', 'affidavit', 'plaintiff', 'defendant', 'record', 'notice'],
-    'data-entry': ['entry', 'record', 'sheet', 'column', 'form', 'field', 'serial', 'address', 'total', 'amount', 'code', 'verify', 'upload', 'batch', 'index', 'format', 'report', 'status', 'verify', 'detail']
+    'data-entry': ['entry', 'record', 'sheet', 'column', 'form', 'field', 'serial', 'address', 'total', 'amount', 'code', 'verify', 'upload', 'batch', 'index', 'format', 'report', 'status', 'detail', 'database']
   };
   let dictionary = baseDictionary;
   if (mode === 'exam' && Array.isArray(EXAM_WORD_BANKS[examCategory])) {
@@ -236,6 +302,7 @@ function generateWords(options = {}) {
 
 if (typeof window !== 'undefined') {
   window.WordGenerator = {
-    generate: generateWords
+    generate: generateWords,
+    getPackDictionary
   };
 }

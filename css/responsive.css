@@ -354,3 +354,333 @@
     align-items: flex-start;
   }
 }
+
+/* ============================================================
+   v4.0 UPGRADE — RESPONSIVE POLISH
+   ============================================================ */
+@media (max-width: 900px) {
+  .quick-launch {
+    gap: 0.38rem;
+  }
+
+  .quick-pill {
+    padding: 0.32rem 0.68rem;
+    font-size: 0.7rem;
+  }
+
+  .theme-picker-card {
+    max-width: 100%;
+  }
+
+  .theme-picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    max-height: 58vh;
+  }
+}
+
+@media (max-width: 768px) {
+  .site-header {
+    padding: 0.5rem 0.65rem;
+    border-radius: 12px;
+  }
+
+  .theme-trigger-label {
+    display: none;
+  }
+
+  .theme-picker-trigger {
+    padding: 0.3rem 0.38rem;
+  }
+
+  .quick-launch {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding: 0.1rem 0.15rem 0.35rem;
+    margin-bottom: 0.85rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .quick-launch::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-pill {
+    flex: none;
+  }
+
+  .typing-box {
+    border-radius: 13px;
+  }
+
+  .test-hud {
+    padding: 0.3rem 0.55rem;
+    border-radius: 11px;
+    gap: 0.5rem;
+  }
+
+  .hud-right {
+    gap: 0.65rem;
+  }
+
+  .combo-badge {
+    padding: 0.18rem 0.48rem;
+    font-size: 0.66rem;
+  }
+
+  .combo-badge .combo-word {
+    display: none;
+  }
+
+  .daily-challenge-card {
+    margin-top: 1rem;
+    border-radius: 14px;
+  }
+
+  .dc-main {
+    align-items: stretch;
+  }
+
+  .dc-start-btn {
+    width: 100%;
+  }
+
+  .theme-picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .theme-picker-card {
+    padding: 0.9rem;
+  }
+
+  .tp-preview {
+    min-height: 58px;
+    padding: 0.45rem;
+  }
+
+  .xp-panel {
+    padding: 0.85rem 0.75rem;
+  }
+
+  .xp-tier-row {
+    gap: 0.25rem;
+  }
+
+  .xp-tier-name {
+    font-size: 0.52rem;
+  }
+
+  .xp-tier-xp {
+    display: none;
+  }
+
+  .badge-grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .wrap-segmented {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  .setting-row {
+    flex-wrap: wrap;
+  }
+
+  .setting-row > .setting-control {
+    max-width: 100%;
+  }
+
+  .setting-row > .segmented {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .results-xp-strip {
+    gap: 0.35rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .exam-passage-strip {
+    padding: 0.5rem 0.65rem;
+    font-size: 0.69rem;
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 480px) {
+  .quick-pill {
+    font-size: 0.67rem;
+    padding: 0.3rem 0.58rem;
+  }
+
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .brand-title {
+    font-size: 0.98rem;
+  }
+
+  .nav-links {
+    gap: 0.25rem;
+  }
+
+  .nav-link {
+    font-size: 0.72rem;
+    padding: 0.22rem 0.3rem;
+  }
+
+  .combo-badge {
+    padding: 0.15rem 0.4rem;
+    gap: 0.2rem;
+  }
+
+  .combo-badge .combo-count strong {
+    font-size: 0.76rem;
+  }
+
+  .combo-flame {
+    display: none;
+  }
+
+  .test-hud {
+    flex-wrap: nowrap;
+  }
+
+  .hud-right {
+    gap: 0.45rem;
+  }
+
+  .hud-live-stats {
+    gap: 0.45rem;
+    font-size: 0.68rem;
+  }
+
+  .daily-challenge-head {
+    padding: 0.65rem 0.7rem;
+    gap: 0.5rem;
+  }
+
+  .dc-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.9rem;
+  }
+
+  .dc-headline {
+    font-size: 0.74rem;
+  }
+
+  .dc-streak-pill {
+    font-size: 0.62rem;
+    padding: 0.18rem 0.45rem;
+  }
+
+  .daily-challenge-body {
+    padding: 0 0.7rem 0.75rem;
+  }
+
+  .dc-title {
+    font-size: 0.9rem;
+  }
+
+  .theme-picker-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tp-tagline {
+    display: none;
+  }
+
+  .tp-name {
+    font-size: 0.72rem;
+  }
+
+  .tp-mode-chip {
+    display: none;
+  }
+
+  .tp-swatches i {
+    width: 11px;
+    height: 11px;
+  }
+
+  .tp-footer-hint {
+    font-size: 0.62rem;
+  }
+
+  .xp-panel-top {
+    gap: 0.55rem;
+  }
+
+  .xp-level-badge {
+    width: 38px;
+    height: 38px;
+    font-size: 1.1rem;
+  }
+
+  .xp-eyebrow {
+    font-size: 0.82rem;
+  }
+
+  .xp-next-pill {
+    font-size: 0.62rem;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .xp-tier-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .xp-tier {
+    padding: 0.32rem 0.1rem;
+  }
+
+  .xp-tier-name {
+    font-size: 0.46rem;
+  }
+
+  .badge-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .badge-card {
+    padding: 0.68rem;
+  }
+
+  .badge-name {
+    font-size: 0.76rem;
+  }
+
+  .wrap-segmented {
+    flex-wrap: wrap;
+  }
+
+  .seg-btn {
+    font-size: 0.66rem;
+    padding: 0.28rem 0.45rem;
+  }
+
+  .results-xp-strip {
+    justify-content: flex-start;
+  }
+
+  .exam-strip-benchmarks {
+    width: 100%;
+  }
+
+  .benchmark-pill {
+    font-size: 0.62rem;
+  }
+}
